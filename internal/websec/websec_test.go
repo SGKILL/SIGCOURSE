@@ -25,7 +25,7 @@ func TestHeaders(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d", rec.Code)
 	}
-	for _, directive := range []string{"default-src 'self'", "script-src 'self'", "object-src 'none'", "frame-ancestors 'none'"} {
+	for _, directive := range []string{"default-src 'self'", "script-src 'self'", "object-src 'none'", "frame-ancestors 'none'", "media-src 'self' https: blob: http://127.0.0.1:*"} {
 		if !strings.Contains(Policy, directive) {
 			t.Fatalf("CSP sin %q: %s", directive, Policy)
 		}

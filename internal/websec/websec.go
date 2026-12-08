@@ -12,7 +12,7 @@ const Policy = "default-src 'self'; " +
 	"style-src 'self' 'unsafe-inline'; " +
 	"img-src 'self' data: blob:; " +
 	"font-src 'self' data:; " +
-	"media-src 'self' https: blob:; " +
+	"media-src 'self' https: blob: http://127.0.0.1:*; " +
 	"connect-src 'self' http://127.0.0.1:*; " +
 	"object-src 'none'; " +
 	"base-uri 'none'; " +
