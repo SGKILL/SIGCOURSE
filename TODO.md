@@ -74,7 +74,7 @@ Regla: marcar `[x]` SOLO cuando (a) `make check` pasa completo y (b) se cumple e
 - [x] SBOM, .deb + AppImage
   - nota: `make sbom`; `wails3 task linux:create:deb` (6.2 MB) y `linux:create:appimage` (154 MB) verificados; workflow de release en `.github/workflows/release.yml`.
 - [x] README con dependencias y modelo de amenazas, TERMS.md para revisión legal
-  - nota: README reescrito; `docs/THREAT_MODEL.md` actualizado; `docs/TERMS.md` v4 listo para la revisión legal externa.
+  - nota: README reescrito; `docs/THREAT_MODEL.md` actualizado; `docs/TERMS.md` v5 listo para la revisión legal externa.
 - [ ] DoD: make check + auditorías verdes; instalación limpia probada en Ubuntu/Fedora fresco (VM); grep de secretos en binario = vacío
   - nota: `make check` verde y `make secrets-check` sin referencias a service_role en el binario. La instalación limpia en VM Ubuntu/Fedora no se puede ejecutar en esta máquina (sin VM); queda pendiente.
 
