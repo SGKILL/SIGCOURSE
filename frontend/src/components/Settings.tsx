@@ -7,7 +7,7 @@ import * as Auth from "../../bindings/github.com/sigkill/sigcourse/internal/auth
 import { CATEGORIES, MAX_INTERESTS } from "../lib/categories";
 import { useLocale } from "../lib/locale";
 import { RADIO_STATIONS, radioEnabled, setRadioGenre, setRadioVolume, storedGenre, storedVolume, toggleRadio } from "../lib/radio";
-import { playClick, setSoundEnabled, setSoundVolume, soundEnabled, storedSoundVolume } from "../lib/sound";
+import { playClick, playKey, setSoundEnabled, setSoundVolume, soundEnabled, storedSoundVolume } from "../lib/sound";
 import { categoryLabel } from "../lib/labels";
 import { FX_EFFECTS, setFX as persistFX, storedFX } from "../lib/fx";
 import { BackgroundFX } from "./BackgroundFX";
@@ -397,6 +397,16 @@ export function Settings({
             className="w-36 accent-primary"
           />
           <span className="text-text w-10 text-right">{Math.round(soundVolume * 100)}%</span>
+          <button
+            type="button"
+            onClick={() => {
+              playClick();
+              window.setTimeout(() => { playKey(); }, 120);
+            }}
+            className="border border-dim/50 px-2 py-0.5 text-dim hover:text-text"
+          >
+            {t("probar", "test")}
+          </button>
         </div>
         <p className="text-dim/70 text-[10px] mt-2">{t("clicks y teclas sintetizados.", "synthesized clicks and keys.")}</p>
       </Panel>

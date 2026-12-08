@@ -2,6 +2,7 @@ const SOUND_KEY = "sigcourse.sound";
 const VOLUME_KEY = "sigcourse.sound.volume";
 
 let ctx: AudioContext | null = null;
+let master: GainNode | null = null;
 
 function read(key: string): boolean {
   try {
@@ -23,6 +24,11 @@ function audio(): AudioContext | null {
   if (typeof window === "undefined") return null;
   try {
     ctx ??= new AudioContext();
+    if (!master) {
+      master = ctx.createGain();
+      master.gain.value = storedSoundVolume();
+      master.connect(ctx.destination);
+    }
     if (ctx.state === "suspended") void ctx.resume();
     return ctx;
   } catch {
@@ -57,6 +63,7 @@ export function setSoundVolume(value: number): void {
   } catch {
     // persistencia best-effort
   }
+  if (master) master.gain.value = v;
 }
 
 function beep(freq: number, duration: number, volume: number, type: OscillatorType = "square"): void {
@@ -66,9 +73,9 @@ function beep(freq: number, duration: number, volume: number, type: OscillatorTy
   const gain = ac.createGain();
   osc.type = type;
   osc.frequency.value = freq;
-  gain.gain.setValueAtTime(volume * storedSoundVolume(), ac.currentTime);
+  gain.gain.setValueAtTime(Math.max(0.0001, volume), ac.currentTime);
   gain.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + duration);
-  osc.connect(gain).connect(ac.destination);
+  osc.connect(gain).connect(master ?? ac.destination);
   osc.start();
   osc.stop(ac.currentTime + duration);
 }
