@@ -1,5 +1,9 @@
 const SOUND_KEY = "sigcourse.sound";
-const VOLUME_KEY = "sigcourse.sound.volume";
+const CLICK_KEY = "sigcourse.sound.click";
+const KEY_KEY = "sigcourse.sound.key";
+
+const DEFAULT_CLICK = 0.5;
+const DEFAULT_KEY = 0.32;
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
@@ -21,26 +25,42 @@ function write(key: string, value: boolean): void {
   }
 }
 
-/** Volumen de los efectos de la UI (0 a 1). */
-export function storedSoundVolume(): number {
+function storedLevel(key: string, fallback: number): number {
   try {
-    const raw = localStorage.getItem(VOLUME_KEY);
+    const raw = localStorage.getItem(key);
     const n = Number(raw);
     if (raw !== null && Number.isFinite(n) && n >= 0 && n <= 1) return n;
   } catch {
     // sin localStorage
   }
-  return 1;
+  return fallback;
 }
 
-export function setSoundVolume(value: number): void {
+function writeLevel(key: string, value: number): void {
   const v = Math.min(1, Math.max(0, value));
   try {
-    localStorage.setItem(VOLUME_KEY, String(v));
+    localStorage.setItem(key, String(v));
   } catch {
     // persistencia best-effort
   }
-  if (master) master.gain.value = v;
+}
+
+/** Volumen del click (0 a 1). */
+export function storedClickVolume(): number {
+  return storedLevel(CLICK_KEY, DEFAULT_CLICK);
+}
+
+export function setClickVolume(value: number): void {
+  writeLevel(CLICK_KEY, value);
+}
+
+/** Volumen de la tecla (0 a 1). */
+export function storedKeyVolume(): number {
+  return storedLevel(KEY_KEY, DEFAULT_KEY);
+}
+
+export function setKeyVolume(value: number): void {
+  writeLevel(KEY_KEY, value);
 }
 
 function audio(): AudioContext | null {
@@ -49,7 +69,7 @@ function audio(): AudioContext | null {
     ctx ??= new AudioContext();
     if (!master) {
       master = ctx.createGain();
-      master.gain.value = storedSoundVolume();
+      master.gain.value = 1;
       compressor = ctx.createDynamicsCompressor();
       compressor.threshold.value = -20;
       compressor.knee.value = 18;
@@ -101,11 +121,11 @@ function beep(freq: number, duration: number, volume: number, type: OscillatorTy
 /** Click corto de terminal. */
 export function playClick(): void {
   if (!soundEnabled()) return;
-  beep(320, 0.07, 0.5, "square");
+  beep(320, 0.07, storedClickVolume(), "square");
 }
 
 /** Tecla: un tick más agudo y suave. */
 export function playKey(): void {
   if (!soundEnabled()) return;
-  beep(780 + Math.random() * 220, 0.05, 0.32, "triangle");
+  beep(780 + Math.random() * 220, 0.05, storedKeyVolume(), "triangle");
 }

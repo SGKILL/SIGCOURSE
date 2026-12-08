@@ -7,7 +7,7 @@ import * as Auth from "../../bindings/github.com/sigkill/sigcourse/internal/auth
 import { CATEGORIES, MAX_INTERESTS } from "../lib/categories";
 import { useLocale } from "../lib/locale";
 import { RADIO_STATIONS, radioEnabled, setRadioGenre, setRadioVolume, storedGenre, storedVolume, toggleRadio } from "../lib/radio";
-import { playClick, playKey, setSoundEnabled, setSoundVolume, soundEnabled, storedSoundVolume } from "../lib/sound";
+import { playClick, playKey, setClickVolume, setKeyVolume, setSoundEnabled, soundEnabled, storedClickVolume, storedKeyVolume } from "../lib/sound";
 import { categoryLabel } from "../lib/labels";
 import { FX_EFFECTS, setFX as persistFX, storedFX } from "../lib/fx";
 import { BackgroundFX } from "./BackgroundFX";
@@ -46,7 +46,8 @@ export function Settings({
   const [termsMsg, setTermsMsg] = useState<string | null>(null);
   const [consentMsg, setConsentMsg] = useState<string | null>(null);
   const [sound, setSound] = useState(() => soundEnabled());
-  const [soundVolume, setSoundVolumeState] = useState(() => storedSoundVolume());
+  const [clickVolume, setClickVolumeState] = useState(() => storedClickVolume());
+  const [keyVolume, setKeyVolumeState] = useState(() => storedKeyVolume());
   const [radioOn, setRadioOn] = useState(() => radioEnabled());
   const [genre, setGenre] = useState(() => storedGenre());
   const [volume, setVolume] = useState(() => storedVolume());
@@ -379,24 +380,45 @@ export function Settings({
             [ {sound ? "x" : " "}  ] {t("sonidos de la ui", "ui sounds")}
           </button>
         </div>
-        <div className="flex items-center gap-2 mt-3 text-[11px] text-dim">
-          <span>{t("volumen efectos", "sfx volume")}</span>
-          <input
-            type="range"
-            min={0}
-            max={1}
-            step={0.05}
-            value={soundVolume}
-            aria-label="volumen de los sonidos de la ui"
-            onChange={(e) => {
-              const v = Number(e.target.value);
-              setSoundVolume(v);
-              setSoundVolumeState(v);
-              playClick();
-            }}
-            className="w-36 accent-primary"
-          />
-          <span className="text-text w-10 text-right">{Math.round(soundVolume * 100)}%</span>
+        <div className="mt-3 space-y-2 text-[11px] text-dim">
+          <div className="flex items-center gap-2">
+            <span className="w-28">{t("volumen click", "click volume")}</span>
+            <input
+              type="range"
+              min={0}
+              max={1}
+              step={0.05}
+              value={clickVolume}
+              aria-label="volumen del click de la ui"
+              onChange={(e) => {
+                const v = Number(e.target.value);
+                setClickVolume(v);
+                setClickVolumeState(v);
+                playClick();
+              }}
+              className="w-36 accent-primary"
+            />
+            <span className="text-text w-10 text-right">{Math.round(clickVolume * 100)}%</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="w-28">{t("volumen tecla", "key volume")}</span>
+            <input
+              type="range"
+              min={0}
+              max={1}
+              step={0.05}
+              value={keyVolume}
+              aria-label="volumen de la tecla de la ui"
+              onChange={(e) => {
+                const v = Number(e.target.value);
+                setKeyVolume(v);
+                setKeyVolumeState(v);
+                playKey();
+              }}
+              className="w-36 accent-primary"
+            />
+            <span className="text-text w-10 text-right">{Math.round(keyVolume * 100)}%</span>
+          </div>
           <button
             type="button"
             onClick={() => {
