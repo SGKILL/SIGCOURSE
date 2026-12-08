@@ -14,6 +14,17 @@ export interface Announcement {
     "created_at": string;
 }
 
+/**
+ * Broadcast es un aviso global enviado por el staff.
+ */
+export interface Broadcast {
+    "id": string;
+    "message": string;
+    "kind": string;
+    "author_apodo": string;
+    "created_at": string;
+}
+
 export interface Channel {
     "id": string;
     "slug": string;
@@ -63,4 +74,16 @@ export interface Report {
     "body": string;
     "status": string;
     "created_at": string;
+}
+
+/**
+ * Sanction es una medida de moderación: mute, kick o ban.
+ */
+export interface Sanction {
+    "id": string;
+    "kind": string;
+    "reason": string;
+    "expires_at": string;
+    "created_at": string;
+    "author_apodo": string;
 }

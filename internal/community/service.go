@@ -95,6 +95,25 @@ type Announcement struct {
 	CreatedAt   string `json:"created_at"`
 }
 
+// Sanction es una medida de moderación: mute, kick o ban.
+type Sanction struct {
+	ID          string `json:"id"`
+	Kind        string `json:"kind"`
+	Reason      string `json:"reason"`
+	ExpiresAt   string `json:"expires_at"`
+	CreatedAt   string `json:"created_at"`
+	AuthorApodo string `json:"author_apodo"`
+}
+
+// Broadcast es un aviso global enviado por el staff.
+type Broadcast struct {
+	ID          string `json:"id"`
+	Message     string `json:"message"`
+	Kind        string `json:"kind"`
+	AuthorApodo string `json:"author_apodo"`
+	CreatedAt   string `json:"created_at"`
+}
+
 type LeaderRow struct {
 	Apodo        string `json:"apodo"`
 	Completed    int    `json:"completed"`
@@ -371,6 +390,104 @@ func (s *Service) DeleteAnnouncement(ctx context.Context, id string) error {
 		return errors.New("anuncio requerido")
 	}
 	return s.do(ctx, http.MethodDelete, "/rest/v1/announcements?id=eq."+url.QueryEscape(id), nil, "return=minimal", nil)
+}
+
+var sanctionKinds = map[string]bool{"mute": true, "kick": true, "ban": true}
+
+// ModerateUser aplica un mute, kick o ban (permisos validados en el servidor).
+func (s *Service) ModerateUser(ctx context.Context, apodo, kind string, minutes int, reason string) (*Sanction, error) {
+	apodo = strings.TrimSpace(apodo)
+	kind = strings.ToLower(strings.TrimSpace(kind))
+	reason = strings.TrimSpace(reason)
+	if apodo == "" {
+		return nil, errors.New("usuario requerido")
+	}
+	if !sanctionKinds[kind] {
+		return nil, errors.New("acción inválida (mute, kick o ban)")
+	}
+	if minutes < 0 || minutes > 10080 {
+		return nil, errors.New("los minutos deben estar entre 0 y 10080")
+	}
+	if n := len([]rune(reason)); n > 300 {
+		return nil, errors.New("el motivo no puede superar 300 caracteres")
+	}
+	var out Sanction
+	if err := s.do(ctx, http.MethodPost, "/rest/v1/rpc/moderate_user", map[string]any{
+		"p_apodo": apodo, "p_kind": kind, "p_minutes": minutes, "p_reason": reason,
+	}, "", &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// MyActiveSanction devuelve la sanción activa más severa, o nil.
+func (s *Service) MyActiveSanction(ctx context.Context) (*Sanction, error) {
+	var out *Sanction
+	if err := s.do(ctx, http.MethodPost, "/rest/v1/rpc/my_active_sanction", map[string]any{}, "", &out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// AckSanction marca un kick como mostrado.
+func (s *Service) AckSanction(ctx context.Context, id string) error {
+	if strings.TrimSpace(id) == "" {
+		return errors.New("sanción requerida")
+	}
+	var ok bool
+	return s.do(ctx, http.MethodPost, "/rest/v1/rpc/ack_sanction", map[string]string{"p_id": id}, "", &ok)
+}
+
+// RevokeSanction quita una sanción (staff).
+func (s *Service) RevokeSanction(ctx context.Context, id string) error {
+	if strings.TrimSpace(id) == "" {
+		return errors.New("sanción requerida")
+	}
+	var ok bool
+	return s.do(ctx, http.MethodPost, "/rest/v1/rpc/revoke_sanction", map[string]string{"p_id": id}, "", &ok)
+}
+
+// PurgeChannel borra todos los mensajes de un canal (staff).
+func (s *Service) PurgeChannel(ctx context.Context, channelID string) (int, error) {
+	if strings.TrimSpace(channelID) == "" {
+		return 0, errors.New("canal requerido")
+	}
+	var n int
+	err := s.do(ctx, http.MethodPost, "/rest/v1/rpc/purge_channel", map[string]string{"p_channel_id": channelID}, "", &n)
+	return n, err
+}
+
+var broadcastKinds = map[string]bool{"info": true, "alerta": true, "mantenimiento": true}
+
+// SendBroadcast manda un aviso a todos los usuarios conectados (staff).
+func (s *Service) SendBroadcast(ctx context.Context, message, kind string) (*Broadcast, error) {
+	message = strings.TrimSpace(message)
+	kind = strings.ToLower(strings.TrimSpace(kind))
+	if n := len([]rune(message)); n < 3 || n > 500 {
+		return nil, errors.New("el aviso debe tener entre 3 y 500 caracteres")
+	}
+	if !broadcastKinds[kind] {
+		return nil, errors.New("tipo de aviso inválido (info, alerta, mantenimiento)")
+	}
+	var out Broadcast
+	if err := s.do(ctx, http.MethodPost, "/rest/v1/rpc/broadcast_send", map[string]string{
+		"p_message": message, "p_kind": kind,
+	}, "", &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// ListBroadcasts devuelve los avisos vigentes.
+func (s *Service) ListBroadcasts(ctx context.Context, limit int) ([]Broadcast, error) {
+	if limit <= 0 || limit > 20 {
+		limit = 5
+	}
+	var out []Broadcast
+	if err := s.do(ctx, http.MethodPost, "/rest/v1/rpc/list_broadcasts", map[string]int{"p_limit": limit}, "", &out); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 // Leaderboard devuelve el ranking por lecciones completadas.

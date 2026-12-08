@@ -136,6 +136,11 @@ export function Chat({
             "/help               esta ayuda",
             "/rol                tu rol (user / mod / admin)",
             staff ? "/del <id|last>      borra un mensaje del canal" : "",
+            staff ? "/clear confirmar    vacía el canal actual" : "/clear              limpia la vista local",
+            staff ? "/mute <apodo> [min] [motivo]" : "",
+            staff ? "/kick <apodo> [motivo]" : "",
+            myRole === "admin" ? "/ban <apodo> [min] [motivo]  (0 = permanente)" : "",
+            staff ? "/aviso [info|alerta|mantenimiento] <mensaje>" : "",
             myRole === "admin" ? "/anuncio <tipo> | <titulo> | <cuerpo>" : "",
             "tipos de anuncio: hackathon, evento, noticia, comunidad",
           ].filter(Boolean).join("\n"),
@@ -186,6 +191,81 @@ export function Chat({
         try {
           const created = await CommunityAPI.CreateAnnouncement(title, body, kind, "");
           setCommandMsg(`${t("anuncio publicado", "announcement posted")}: ${created?.title ?? title}`);
+        } catch (e) {
+          setCommandMsg(e instanceof Error ? e.message : String(e));
+        }
+        return;
+      }
+      case "mute":
+      case "kick":
+      case "ban": {
+        if (!staff) {
+          setCommandMsg(t("solo moderadores o admin pueden aplicar sanciones.", "only mods or admins can apply sanctions."));
+          return;
+        }
+        if (cmd === "ban" && myRole !== "admin") {
+          setCommandMsg(t("solo admin puede banear.", "only admins can ban."));
+          return;
+        }
+        const parts = arg.split(/\s+/).filter(Boolean);
+        const target = parts.shift() ?? "";
+        let minutes = 0;
+        if (parts[0] && /^\d+$/.test(parts[0])) minutes = Number(parts.shift());
+        const reason = parts.join(" ");
+        if (!target) {
+          setCommandMsg(t(`uso: /${cmd} <apodo> [minutos] [motivo]`, `usage: /${cmd} <nickname> [minutes] [reason]`));
+          return;
+        }
+        try {
+          const applied = await CommunityAPI.ModerateUser(target, cmd, minutes, reason);
+          setCommandMsg(
+            `${cmd} → ${applied?.kind ?? cmd}: ${target}${applied?.expires_at ? ` · ${t("hasta", "until")} ${new Date(applied.expires_at).toLocaleString()}` : ""}`,
+          );
+        } catch (e) {
+          setCommandMsg(e instanceof Error ? e.message : String(e));
+        }
+        return;
+      }
+      case "aviso":
+      case "broadcast": {
+        if (!staff) {
+          setCommandMsg(t("solo moderadores o admin pueden enviar avisos.", "only mods or admins can send announcements."));
+          return;
+        }
+        let kind = "info";
+        let text = arg;
+        const match = /^(info|alerta|mantenimiento)\s+([\s\S]+)$/i.exec(arg);
+        if (match) {
+          kind = (match[1] ?? "info").toLowerCase();
+          text = match[2] ?? "";
+        }
+        if (!text.trim()) {
+          setCommandMsg(t("uso: /aviso [info|alerta|mantenimiento] <mensaje>", "usage: /aviso [info|alerta|mantenimiento] <message>"));
+          return;
+        }
+        try {
+          const sent = await CommunityAPI.SendBroadcast(text.trim(), kind);
+          setCommandMsg(`${t("aviso enviado", "announcement sent")}: ${sent?.message ?? text}`);
+        } catch (e) {
+          setCommandMsg(e instanceof Error ? e.message : String(e));
+        }
+        return;
+      }
+      case "clear": {
+        if (!staff) {
+          setMessages([]);
+          setCommandMsg(t("vista local limpiada; se recarga con los próximos mensajes.", "local view cleared; it reloads with the next messages."));
+          return;
+        }
+        if (!active) return;
+        if (!["confirmar", "confirm"].includes(arg.toLowerCase())) {
+          setCommandMsg(t("esto vacía el canal para todos: /clear confirmar", "this clears the channel for everyone: /clear confirm"));
+          return;
+        }
+        try {
+          const n = await CommunityAPI.PurgeChannel(active);
+          await loadMessages(active);
+          setCommandMsg(`${t("canal vaciado", "channel cleared")} (${String(n)} ${t("mensajes", "messages")}).`);
         } catch (e) {
           setCommandMsg(e instanceof Error ? e.message : String(e));
         }

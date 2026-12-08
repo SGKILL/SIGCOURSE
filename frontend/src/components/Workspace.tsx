@@ -16,6 +16,7 @@ import { CourseDetail } from "./CourseDetail";
 import { Dashboard } from "./Dashboard";
 import { Enrolled } from "./Enrolled";
 import { Intro } from "./Intro";
+import { ModerationGate } from "./ModerationGate";
 import { Planes } from "./Planes";
 import { Settings } from "./Settings";
 import { isActive } from "../lib/activity";
@@ -402,6 +403,8 @@ export function Workspace({
       ) : null}
 
       {intro ? <Intro apodo={apodo} onDone={() => { setIntro(false); }} /> : null}
+
+      <ModerationGate onLogout={() => { void logout(); }} />
 
       <Sigterm
         view={courseID ? "course" : view}

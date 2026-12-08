@@ -136,3 +136,10 @@ export function playMention(): void {
   beep(660, 0.09, 0.4, "triangle");
   window.setTimeout(() => { beep(990, 0.14, 0.36, "triangle"); }, 110);
 }
+
+/** Aviso global del staff: dos tonos firmes. */
+export function playBroadcast(): void {
+  if (!soundEnabled()) return;
+  beep(440, 0.12, 0.45, "square");
+  window.setTimeout(() => { beep(660, 0.14, 0.4, "square"); }, 140);
+}

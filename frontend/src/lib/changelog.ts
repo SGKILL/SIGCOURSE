@@ -14,7 +14,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     es: [
       "menciones @usuario en el chat: aviso dentro de la app, sonido y canal donde te nombraron",
       "sección Anuncios (hackathons, eventos, noticias) publicada por el admin",
-      "roles mod/admin: moderación del chat y comandos /help, /del, /anuncio",
+      "roles mod/admin: moderación del chat (/mute, /kick, /ban, /aviso, /clear, /del) y avisos globales en pantalla",
       "nombre neon para usuarios PRO con color e intensidad ajustables, y etiqueta pro en acento, fondo y efectos",
       "nuevos fondos: scanlines CRT, aurora, circuito y brasas",
       "instrucciones de pago PRO con asunto, usuario, captura con referencia e ID de Binance",
@@ -24,7 +24,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     en: [
       "@user mentions in chat: in-app notice, sound and the channel where you were named",
       "Announcements section (hackathons, events, news) posted by admins",
-      "mod/admin roles: chat moderation and /help, /del, /anuncio commands",
+      "mod/admin roles: chat moderation (/mute, /kick, /ban, /aviso, /clear, /del) and global on-screen announcements",
       "neon name for PRO users with adjustable color and intensity, and a pro tag on accent, background and effects",
       "new backgrounds: CRT scanlines, aurora, circuit and embers",
       "updated PRO payment instructions with subject, username, screenshot with reference and Binance ID",

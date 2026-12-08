@@ -10,6 +10,13 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as $models from "./models.js";
 
 /**
+ * AckSanction marca un kick como mostrado.
+ */
+export function AckSanction(id: string): $CancellablePromise<void> {
+    return $Call.ByID(3047123193, id);
+}
+
+/**
  * CreateAnnouncement publica un anuncio (solo admin por RLS).
  */
 export function CreateAnnouncement(title: string, body: string, kind: string, link: string): $CancellablePromise<$models.Announcement | null> {
@@ -43,6 +50,13 @@ export function Leaderboard(): $CancellablePromise<$models.LeaderRow[] | null> {
  */
 export function ListAnnouncements(): $CancellablePromise<$models.Announcement[] | null> {
     return $Call.ByID(270523185);
+}
+
+/**
+ * ListBroadcasts devuelve los avisos vigentes.
+ */
+export function ListBroadcasts(limit: number): $CancellablePromise<$models.Broadcast[] | null> {
+    return $Call.ByID(2694345611, limit);
 }
 
 /**
@@ -81,10 +95,45 @@ export function MarkMentionsRead(ids: string[] | null): $CancellablePromise<numb
 }
 
 /**
+ * ModerateUser aplica un mute, kick o ban (permisos validados en el servidor).
+ */
+export function ModerateUser(apodo: string, kind: string, minutes: number, reason: string): $CancellablePromise<$models.Sanction | null> {
+    return $Call.ByID(1850092465, apodo, kind, minutes, reason);
+}
+
+/**
+ * MyActiveSanction devuelve la sanción activa más severa, o nil.
+ */
+export function MyActiveSanction(): $CancellablePromise<$models.Sanction | null> {
+    return $Call.ByID(1912530886);
+}
+
+/**
  * MyRole devuelve el rol del usuario: user, mod o admin.
  */
 export function MyRole(): $CancellablePromise<string> {
     return $Call.ByID(2941853589);
+}
+
+/**
+ * PurgeChannel borra todos los mensajes de un canal (staff).
+ */
+export function PurgeChannel(channelID: string): $CancellablePromise<number> {
+    return $Call.ByID(4251795113, channelID);
+}
+
+/**
+ * RevokeSanction quita una sanción (staff).
+ */
+export function RevokeSanction(id: string): $CancellablePromise<void> {
+    return $Call.ByID(67124928, id);
+}
+
+/**
+ * SendBroadcast manda un aviso a todos los usuarios conectados (staff).
+ */
+export function SendBroadcast(message: string, kind: string): $CancellablePromise<$models.Broadcast | null> {
+    return $Call.ByID(2980855620, message, kind);
 }
 
 /**
