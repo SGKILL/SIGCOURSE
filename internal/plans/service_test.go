@@ -108,16 +108,23 @@ func TestNameEffect(t *testing.T) {
 	calls := 0
 	svc := newTestService(t, func(w http.ResponseWriter, r *http.Request) {
 		calls++
-		var body map[string]string
+		var body map[string]any
 		_ = json.NewDecoder(r.Body).Decode(&body)
 		switch r.URL.Path {
 		case "/rest/v1/rpc/my_name_effect":
 			_, _ = w.Write([]byte(`"neon"`))
 		case "/rest/v1/rpc/set_name_effect":
 			if body["p_effect"] != "neon" {
-				t.Errorf("p_effect = %q", body["p_effect"])
+				t.Errorf("p_effect = %v", body["p_effect"])
 			}
 			_, _ = w.Write([]byte(`{"name_effect":"neon"}`))
+		case "/rest/v1/rpc/my_name_glow":
+			_, _ = w.Write([]byte(`3`))
+		case "/rest/v1/rpc/set_name_glow":
+			if body["p_glow"] != float64(2) {
+				t.Errorf("p_glow = %v", body["p_glow"])
+			}
+			_, _ = w.Write([]byte(`{"name_glow":2}`))
 		default:
 			t.Errorf("path = %s", r.URL.Path)
 		}
@@ -132,7 +139,17 @@ func TestNameEffect(t *testing.T) {
 	if err := svc.SetNameEffect(context.Background(), "glitch"); err == nil {
 		t.Fatal("efecto inválido debería fallar")
 	}
-	if calls != 2 {
+	glow, err := svc.MyNameGlow(context.Background())
+	if err != nil || glow != 3 {
+		t.Fatalf("glow = %d, err = %v", glow, err)
+	}
+	if err := svc.SetNameGlow(context.Background(), 2); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.SetNameGlow(context.Background(), 9); err == nil {
+		t.Fatal("intensidad inválida debería fallar")
+	}
+	if calls != 4 {
 		t.Fatalf("calls = %d", calls)
 	}
 }

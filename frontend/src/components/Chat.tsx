@@ -266,7 +266,11 @@ export function Chat({
             {messages.map((m) => {
               const av = avatarFor(m.author_apodo);
               const own = m.user_id === session.user.id;
-              const nameClass = `${own ? "text-primary" : "text-text"} ${m.author_name_effect === "neon" ? "name-neon" : ""}`;
+              const nameClass = `${own ? "text-primary" : "text-text"} ${
+                m.author_name_effect === "neon"
+                  ? `name-neon name-neon-${String(Math.min(3, Math.max(1, m.author_name_glow)))}`
+                  : ""
+              }`;
               return (
                 <div key={m.id} className="flex gap-2 items-start term-line">
                   <span

@@ -24,6 +24,13 @@ export function MyNameEffect(): $CancellablePromise<string> {
 }
 
 /**
+ * MyNameGlow devuelve la intensidad del neon (1 a 3).
+ */
+export function MyNameGlow(): $CancellablePromise<number> {
+    return $Call.ByID(3261493920);
+}
+
+/**
  * MyPlan devuelve el plan activo del usuario (o free).
  */
 export function MyPlan(): $CancellablePromise<$models.MyPlan | null> {
@@ -49,4 +56,11 @@ export function RequestPlan(slug: string): $CancellablePromise<void> {
  */
 export function SetNameEffect(effect: string): $CancellablePromise<void> {
     return $Call.ByID(542601678, effect);
+}
+
+/**
+ * SetNameGlow ajusta la intensidad del neon (requiere plan PRO).
+ */
+export function SetNameGlow(glow: number): $CancellablePromise<void> {
+    return $Call.ByID(3598423622, glow);
 }

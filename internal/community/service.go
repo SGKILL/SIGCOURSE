@@ -68,6 +68,7 @@ type Message struct {
 	AuthorApodo      string `json:"author_apodo"`
 	AuthorBadge      string `json:"author_badge"`
 	AuthorNameEffect string `json:"author_name_effect"`
+	AuthorNameGlow   int    `json:"author_name_glow"`
 }
 
 // Mention es una mención @usuario recibida en el chat.
@@ -243,7 +244,7 @@ func (s *Service) ListMessages(ctx context.Context, channelID string, limit int)
 		limit = 50
 	}
 	q := url.Values{}
-	q.Set("select", "id,channel_id,user_id,body,created_at,author_apodo,author_badge,author_name_effect")
+	q.Set("select", "id,channel_id,user_id,body,created_at,author_apodo,author_badge,author_name_effect,author_name_glow")
 	q.Set("channel_id", "eq."+channelID)
 	q.Set("order", "created_at.desc")
 	q.Set("limit", fmt.Sprintf("%d", limit))

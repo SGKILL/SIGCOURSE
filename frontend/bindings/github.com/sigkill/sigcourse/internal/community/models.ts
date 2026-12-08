@@ -54,6 +54,7 @@ export interface Message {
     "author_apodo": string;
     "author_badge": string;
     "author_name_effect": string;
+    "author_name_glow": number;
 }
 
 export interface Report {

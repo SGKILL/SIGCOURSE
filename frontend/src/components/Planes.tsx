@@ -32,6 +32,7 @@ export function Planes({ session }: { session: Session }) {
   const [colors, setColors] = useState<ColorChoice>(() => storedColors());
   const [font, setFont] = useState(() => storedFont());
   const [nameEffect, setNameEffect] = useState("none");
+  const [nameGlow, setNameGlow] = useState(2);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -40,16 +41,18 @@ export function Planes({ session }: { session: Session }) {
   const load = useCallback(async () => {
     setError(null);
     try {
-      const [list, mine, requests, effect] = await Promise.all([
+      const [list, mine, requests, effect, glow] = await Promise.all([
         PlansAPI.ListPlans(),
         PlansAPI.MyPlan(),
         PlansAPI.MySubscriptions(),
         PlansAPI.MyNameEffect(),
+        PlansAPI.MyNameGlow(),
       ]);
       setPlans(Array.isArray(list) ? list : []);
       setMy(mine ? { slug: mine.slug, name: mine.name, status: mine.status } : null);
       setSubs(Array.isArray(requests) ? requests : []);
       setNameEffect(effect);
+      setNameGlow(glow);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
@@ -109,6 +112,19 @@ export function Planes({ session }: { session: Session }) {
       await PlansAPI.SetNameEffect(next);
       setNameEffect(next);
       setNotice(next === "neon" ? t("nombre neon activado.", "neon name enabled.") : t("nombre neon desactivado.", "neon name disabled."));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  async function changeGlow(level: number) {
+    if (level === nameGlow) return;
+    setError(null);
+    setNotice(null);
+    try {
+      await PlansAPI.SetNameGlow(level);
+      setNameGlow(level);
+      setNotice(t(`intensidad del neon: ${String(level)}/3.`, `neon intensity: ${String(level)}/3.`));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
@@ -251,7 +267,7 @@ export function Planes({ session }: { session: Session }) {
 
           <div className="flex flex-wrap items-center gap-3 border-t border-dim/20 pt-3 text-[11px] text-dim">
             <span className="uppercase tracking-wider">{t("nombre neon", "neon name")}</span>
-            <span className={`text-lg ${nameEffect === "neon" ? "name-neon" : "text-name"}`}>{apodo}</span>
+            <span className={`text-lg ${nameEffect === "neon" ? `name-neon name-neon-${String(nameGlow)}` : "text-name"}`}>{apodo}</span>
             <button
               type="button"
               disabled={!paid}
@@ -260,6 +276,21 @@ export function Planes({ session }: { session: Session }) {
             >
               {nameEffect === "neon" ? t("desactivar", "disable") : t("activar", "enable")}
             </button>
+            <div className="flex items-center gap-1">
+              {[1, 2, 3].map((level) => (
+                <button
+                  key={level}
+                  type="button"
+                  disabled={!paid || nameEffect !== "neon"}
+                  onClick={() => { void changeGlow(level); }}
+                  className={`border px-2 py-1 text-[10px] disabled:cursor-not-allowed disabled:opacity-40 ${
+                    nameGlow === level ? "border-primary text-primary bg-primary/5" : "border-dim/50 text-dim hover:text-text"
+                  }`}
+                >
+                  {level === 1 ? t("suave", "soft") : level === 2 ? t("normal", "normal") : t("fuerte", "strong")}
+                </button>
+              ))}
+            </div>
             <span className="text-[9px] text-amber">pro</span>
           </div>
         </div>

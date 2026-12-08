@@ -214,3 +214,20 @@ func (s *Service) SetNameEffect(ctx context.Context, effect string) error {
 	}
 	return s.rpc(ctx, "set_name_effect", map[string]string{"p_effect": effect}, nil)
 }
+
+// MyNameGlow devuelve la intensidad del neon (1 a 3).
+func (s *Service) MyNameGlow(ctx context.Context) (int, error) {
+	var glow int
+	if err := s.rpc(ctx, "my_name_glow", map[string]any{}, &glow); err != nil {
+		return 0, err
+	}
+	return glow, nil
+}
+
+// SetNameGlow ajusta la intensidad del neon (requiere plan PRO).
+func (s *Service) SetNameGlow(ctx context.Context, glow int) error {
+	if glow < 1 || glow > 3 {
+		return errors.New("la intensidad debe ser 1, 2 o 3")
+	}
+	return s.rpc(ctx, "set_name_glow", map[string]int{"p_glow": glow}, nil)
+}
