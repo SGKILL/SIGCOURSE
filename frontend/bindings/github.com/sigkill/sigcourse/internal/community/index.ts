@@ -7,8 +7,10 @@ export {
 };
 
 export type {
+    Announcement,
     Channel,
     LeaderRow,
+    Mention,
     Message,
     Report
 } from "./models.js";

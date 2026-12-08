@@ -6,6 +6,7 @@ import * as PlansAPI from "../../bindings/github.com/sigkill/sigcourse/internal/
 import { avatarFor } from "../lib/avatar";
 import { useLocale } from "../lib/locale";
 import { categoryLabel } from "../lib/labels";
+import { mentionSegments } from "../lib/mentions";
 import { Leaderboard } from "./Leaderboard";
 import { Empty } from "./ui";
 
@@ -28,7 +29,15 @@ function Box({ title, children, className = "" }: { title: string; children: Rea
   );
 }
 
-export function Chat({ session }: { session: Session }) {
+export function Chat({
+  session,
+  focusChannelID,
+  onFocusChannelDone,
+}: {
+  session: Session;
+  focusChannelID?: string | null;
+  onFocusChannelDone?: () => void;
+}) {
   const [channels, setChannels] = useState<Channel[]>([]);
   const [active, setActive] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -36,15 +45,27 @@ export function Chat({ session }: { session: Session }) {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [myPlan, setMyPlan] = useState("free");
+  const [myRole, setMyRole] = useState("user");
+  const [commandMsg, setCommandMsg] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const { t, locale } = useLocale();
   const endRef = useRef<HTMLDivElement>(null);
+  const staff = myRole === "mod" || myRole === "admin";
 
   useEffect(() => {
     void PlansAPI.MyPlan()
       .then((p) => { if (p) setMyPlan(p.slug); })
       .catch(() => undefined);
+    void CommunityAPI.MyRole()
+      .then((role) => { setMyRole(role); })
+      .catch(() => undefined);
   }, []);
+
+  useEffect(() => {
+    if (!focusChannelID) return;
+    setActive(focusChannelID);
+    onFocusChannelDone?.();
+  }, [focusChannelID, onFocusChannelDone]);
 
   useEffect(() => {
     let alive = true;
@@ -53,7 +74,7 @@ export function Chat({ session }: { session: Session }) {
         if (!alive) return;
         const chs = Array.isArray(list) ? list : [];
         setChannels(chs);
-        setActive(chs[0]?.id ?? null);
+        setActive((current) => current ?? chs[0]?.id ?? null);
       })
       .catch((e: unknown) => {
         if (alive) setError(e instanceof Error ? e.message : String(e));
@@ -103,12 +124,89 @@ export function Chat({ session }: { session: Session }) {
     }
   }
 
+  async function runCommand(text: string) {
+    const [rawCmd = "", ...rest] = text.slice(1).split(/\s+/);
+    const cmd = rawCmd.toLowerCase();
+    const arg = rest.join(" ").trim();
+    switch (cmd) {
+      case "help":
+      case "ayuda":
+        setCommandMsg(
+          [
+            "/help               esta ayuda",
+            "/rol                tu rol (user / mod / admin)",
+            staff ? "/del <id|last>      borra un mensaje del canal" : "",
+            myRole === "admin" ? "/anuncio <tipo> | <titulo> | <cuerpo>" : "",
+            "tipos de anuncio: hackathon, evento, noticia, comunidad",
+          ].filter(Boolean).join("\n"),
+        );
+        return;
+      case "rol":
+      case "role":
+        setCommandMsg(`rol: ${myRole}`);
+        return;
+      case "del":
+      case "borrar": {
+        if (!staff) {
+          setCommandMsg(t("solo moderadores o admin pueden borrar mensajes ajenos.", "only mods or admins can delete other messages."));
+          return;
+        }
+        if (!arg) {
+          setCommandMsg(t("uso: /del <id|last>", "usage: /del <id|last>"));
+          return;
+        }
+        const target = arg === "last"
+          ? messages[messages.length - 1]
+          : messages.find((m) => m.id.startsWith(arg) || m.id.replace(/-/g, "").startsWith(arg));
+        if (!target) {
+          setCommandMsg(t("no encontré ese mensaje en el canal.", "message not found in this channel."));
+          return;
+        }
+        try {
+          await CommunityAPI.DeleteMessage(target.id);
+          if (active) await loadMessages(active);
+          setCommandMsg(`${t("borrado", "deleted")}: ${target.id.slice(0, 8)}`);
+        } catch (e) {
+          setCommandMsg(e instanceof Error ? e.message : String(e));
+        }
+        return;
+      }
+      case "anuncio":
+      case "announce": {
+        if (myRole !== "admin") {
+          setCommandMsg(t("solo admin puede publicar anuncios.", "only admins can post announcements."));
+          return;
+        }
+        const [kind = "", title = "", ...bodyParts] = arg.split("|").map((s) => s.trim());
+        const body = bodyParts.join(" | ");
+        if (!kind || !title || !body) {
+          setCommandMsg(t("uso: /anuncio <tipo> | <titulo> | <cuerpo>", "usage: /anuncio <type> | <title> | <body>"));
+          return;
+        }
+        try {
+          const created = await CommunityAPI.CreateAnnouncement(title, body, kind, "");
+          setCommandMsg(`${t("anuncio publicado", "announcement posted")}: ${created?.title ?? title}`);
+        } catch (e) {
+          setCommandMsg(e instanceof Error ? e.message : String(e));
+        }
+        return;
+      }
+      default:
+        setCommandMsg(t("comando desconocido. prueba /help", "unknown command. try /help"));
+    }
+  }
+
   async function send(e: React.FormEvent) {
     e.preventDefault();
     const text = input.trim();
     if (!text || !active) return;
     setInput("");
     setError(null);
+    if (text.startsWith("/")) {
+      await runCommand(text);
+      return;
+    }
+    setCommandMsg(null);
     try {
       await CommunityAPI.SendMessage(active, text);
       await loadMessages(active);
@@ -168,6 +266,7 @@ export function Chat({ session }: { session: Session }) {
             {messages.map((m) => {
               const av = avatarFor(m.author_apodo);
               const own = m.user_id === session.user.id;
+              const nameClass = `${own ? "text-primary" : "text-text"} ${m.author_name_effect === "neon" ? "name-neon" : ""}`;
               return (
                 <div key={m.id} className="flex gap-2 items-start term-line">
                   <span
@@ -178,17 +277,32 @@ export function Chat({ session }: { session: Session }) {
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="text-[10px] text-dim">
-                      <span className={own ? "text-primary" : "text-text"}>{m.author_apodo || "anon"}</span>
+                      <span className={nameClass}>{m.author_apodo || "anon"}</span>
                       {m.author_badge ? (
-                        <span className={`ml-1 border px-1 text-[9px] ${m.author_badge === "admin" ? "text-amber border-amber/60" : "text-primary border-primary/60"}`}>
+                        <span
+                          className={`ml-1 border px-1 text-[9px] ${
+                            m.author_badge === "admin"
+                              ? "text-amber border-amber/60"
+                              : m.author_badge === "mod"
+                                ? "text-[#7ae7ff] border-[#7ae7ff]/60"
+                                : "text-primary border-primary/60"
+                          }`}
+                        >
                           {m.author_badge}
                         </span>
                       ) : null}
                       <span className="ml-2 text-dim/60">{fmtTime(m.created_at)}</span>
+                      {staff ? <span className="ml-2 text-dim/40">{m.id.slice(0, 8)}</span> : null}
                     </p>
-                    <p className="text-xs text-text whitespace-pre-wrap break-words">{m.body}</p>
+                    <p className="text-xs text-text whitespace-pre-wrap break-words">
+                      {mentionSegments(m.body).map((seg, i) =>
+                        seg.mention
+                          ? <span key={i} className="text-primary">{seg.text}</span>
+                          : <span key={i}>{seg.text}</span>
+                      )}
+                    </p>
                   </div>
-                  {own ? (
+                  {own || staff ? (
                     <span className="shrink-0 text-[10px]">
                       {confirmDelete === m.id ? (
                         <>
@@ -213,11 +327,17 @@ export function Chat({ session }: { session: Session }) {
             })}
             <div ref={endRef} />
           </div>
+          {commandMsg ? (
+            <div className="border-t border-dim/30 px-3 py-1.5 flex items-start gap-2 text-[10px] text-dim">
+              <pre className="flex-1 whitespace-pre-wrap font-mono text-primary/90">{commandMsg}</pre>
+              <button type="button" className="text-dim hover:text-text" onClick={() => { setCommandMsg(null); }}>[x]</button>
+            </div>
+          ) : null}
           <form onSubmit={(e) => { void send(e); }} className="border-t border-dim/60 p-2 flex gap-2 shrink-0">
             <input
               value={input}
               onChange={(e) => { setInput(e.target.value); }}
-              placeholder={activeLocked ? t("canal bloqueado", "channel locked") : t("escribe en el canal...", "type in the channel...")}
+              placeholder={activeLocked ? t("canal bloqueado", "channel locked") : t("escribe en el canal... (/help)", "type in the channel... (/help)")}
               disabled={!active || activeLocked}
               className="flex-1 min-w-0 bg-transparent border border-dim/40 px-2 py-1.5 text-xs outline-none focus:border-primary placeholder:text-dim/50 disabled:opacity-40"
               autoComplete="off"

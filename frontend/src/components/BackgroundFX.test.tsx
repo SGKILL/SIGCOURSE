@@ -8,8 +8,8 @@ describe("BackgroundFX", () => {
     expect(container.firstElementChild).toBeNull();
   });
 
-  it("renderiza canvas para matrix y estrellas", () => {
-    for (const effect of ["matrix", "stars"] as const) {
+  it("renderiza canvas para matrix, estrellas, circuito y brasas", () => {
+    for (const effect of ["matrix", "stars", "circuit", "embers"] as const) {
       const { container, unmount } = render(<BackgroundFX effect={effect} />);
       expect(container.querySelector("canvas")).not.toBeNull();
       unmount();
@@ -22,5 +22,15 @@ describe("BackgroundFX", () => {
     grid.unmount();
     const pulse = render(<BackgroundFX effect="pulse" />);
     expect(pulse.container.querySelector(".fx-pulse")).not.toBeNull();
+  });
+
+  it("renderiza scanlines crt y aurora", () => {
+    const crt = render(<BackgroundFX effect="crt" />);
+    expect(crt.container.querySelector(".fx-crt")).not.toBeNull();
+    expect(crt.container.querySelector(".fx-crt-scan")).not.toBeNull();
+    crt.unmount();
+    const aurora = render(<BackgroundFX effect="aurora" />);
+    expect(aurora.container.querySelector(".fx-aurora")).not.toBeNull();
+    expect(aurora.container.querySelectorAll(".fx-aurora-blob")).toHaveLength(3);
   });
 });

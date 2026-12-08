@@ -11,6 +11,10 @@ function themeColors(): { fg: [number, number, number]; bg: [number, number, num
   return { fg: parse("--primary", "0 255 65"), bg: parse("--bg", "5 8 5") };
 }
 
+function reducedMotion(): boolean {
+  return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
 /** Lluvia de caracteres estilo matrix. */
 function MatrixFX() {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -111,6 +115,173 @@ function StarsFX() {
   return <canvas ref={ref} className="absolute inset-0 h-full w-full opacity-50" />;
 }
 
+interface Trace {
+  points: { x: number; y: number }[];
+  speed: number;
+  progress: number;
+}
+
+/** Placa de circuito con pulsos viajando por las pistas. */
+function CircuitFX() {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const canvas = ref.current;
+    const ctx = canvas?.getContext("2d");
+    if (!canvas || !ctx) return;
+    const { fg, bg } = themeColors();
+    const still = reducedMotion();
+    const cell = 36;
+    let traces: Trace[] = [];
+    let w = 0;
+    let h = 0;
+    function resize() {
+      if (!canvas) return;
+      const dpr = window.devicePixelRatio || 1;
+      w = canvas.clientWidth;
+      h = canvas.clientHeight;
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      ctx?.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const cols = Math.max(3, Math.floor(w / cell));
+      const rows = Math.max(3, Math.floor(h / cell));
+      traces = Array.from({ length: Math.max(10, Math.floor((cols * rows) / 16)) }, () => {
+        let x = Math.floor(Math.random() * cols) * cell;
+        let y = Math.floor(Math.random() * rows) * cell;
+        const points = [{ x, y }];
+        const steps = 2 + Math.floor(Math.random() * 3);
+        for (let i = 0; i < steps; i++) {
+          if (Math.random() < 0.5) {
+            x += (Math.random() < 0.5 ? -1 : 1) * cell * (1 + Math.floor(Math.random() * 3));
+          } else {
+            y += (Math.random() < 0.5 ? -1 : 1) * cell * (1 + Math.floor(Math.random() * 3));
+          }
+          points.push({ x, y });
+        }
+        return { points, speed: 0.002 + Math.random() * 0.006, progress: Math.random() };
+      });
+    }
+    resize();
+    let raf = 0;
+    function draw() {
+      if (!ctx) return;
+      ctx.fillStyle = `rgba(${bg.join(",")},0.35)`;
+      ctx.fillRect(0, 0, w, h);
+      ctx.lineWidth = 1;
+      for (const tr of traces) {
+        const first = tr.points[0] ?? { x: 0, y: 0 };
+        ctx.strokeStyle = `rgba(${fg.join(",")},0.22)`;
+        ctx.beginPath();
+        ctx.moveTo(first.x, first.y);
+        for (let i = 1; i < tr.points.length; i++) {
+          const p = tr.points[i] ?? first;
+          ctx.lineTo(p.x, p.y);
+        }
+        ctx.stroke();
+        for (const p of tr.points) {
+          ctx.fillStyle = `rgba(${fg.join(",")},0.35)`;
+          ctx.fillRect(p.x - 1, p.y - 1, 3, 3);
+        }
+        tr.progress += tr.speed;
+        if (tr.progress > 1) tr.progress = 0;
+        const total = tr.points.length - 1;
+        const pos = tr.progress * total;
+        const seg = Math.min(Math.max(0, total - 1), Math.floor(pos));
+        const k = pos - seg;
+        const a = tr.points[seg] ?? first;
+        const b = tr.points[seg + 1] ?? a;
+        const px = a.x + (b.x - a.x) * k;
+        const py = a.y + (b.y - a.y) * k;
+        ctx.fillStyle = `rgba(${fg.join(",")},0.95)`;
+        ctx.fillRect(px - 1.5, py - 1.5, 4, 4);
+      }
+      if (!still) raf = requestAnimationFrame(draw);
+    }
+    draw();
+    window.addEventListener("resize", resize);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("resize", resize);
+    };
+  }, []);
+  return <canvas ref={ref} className="absolute inset-0 h-full w-full opacity-40" />;
+}
+
+interface Ember {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number;
+  max: number;
+  size: number;
+}
+
+/** Brasas que suben lentamente. */
+function EmbersFX() {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const canvas = ref.current;
+    const ctx = canvas?.getContext("2d");
+    if (!canvas || !ctx) return;
+    const { fg, bg } = themeColors();
+    const still = reducedMotion();
+    let w = 0;
+    let h = 0;
+    let embers: Ember[] = [];
+    function spawn(atBottom: boolean): Ember {
+      const max = 120 + Math.random() * 220;
+      return {
+        x: Math.random() * w,
+        y: atBottom ? h + Math.random() * 30 : Math.random() * h,
+        vx: (Math.random() - 0.5) * 0.25,
+        vy: 0.25 + Math.random() * 0.6,
+        life: atBottom ? max : Math.random() * max,
+        max,
+        size: 1 + Math.random() * 2,
+      };
+    }
+    function resize() {
+      if (!canvas) return;
+      const dpr = window.devicePixelRatio || 1;
+      w = canvas.clientWidth;
+      h = canvas.clientHeight;
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      ctx?.setTransform(dpr, 0, 0, dpr, 0, 0);
+      embers = Array.from({ length: 80 }, () => spawn(false));
+    }
+    resize();
+    let raf = 0;
+    function draw() {
+      if (!ctx) return;
+      ctx.fillStyle = `rgba(${bg.join(",")},0.3)`;
+      ctx.fillRect(0, 0, w, h);
+      for (let i = 0; i < embers.length; i++) {
+        const e = embers[i];
+        if (!e) continue;
+        e.x += e.vx;
+        e.y -= e.vy;
+        e.life -= 1;
+        if (e.life <= 0 || e.y < -10) {
+          embers[i] = spawn(true);
+          continue;
+        }
+        const alpha = Math.max(0, e.life / e.max) * 0.8;
+        ctx.fillStyle = `rgba(${fg.join(",")},${String(alpha)})`;
+        ctx.fillRect(e.x, e.y, e.size, e.size);
+      }
+      if (!still) raf = requestAnimationFrame(draw);
+    }
+    draw();
+    window.addEventListener("resize", resize);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("resize", resize);
+    };
+  }, []);
+  return <canvas ref={ref} className="absolute inset-0 h-full w-full opacity-60" />;
+}
+
 /** Fondo animado (efecto PRO). */
 export function BackgroundFX({ effect }: { effect: FXEffect }) {
   if (effect === "off") return null;
@@ -125,6 +296,21 @@ export function BackgroundFX({ effect }: { effect: FXEffect }) {
         </>
       ) : null}
       {effect === "pulse" ? <div className="fx-pulse absolute inset-0" /> : null}
+      {effect === "crt" ? (
+        <>
+          <div className="fx-crt absolute inset-0" />
+          <div className="fx-crt-scan absolute inset-x-0" />
+        </>
+      ) : null}
+      {effect === "aurora" ? (
+        <div className="fx-aurora absolute inset-0">
+          <div className="fx-aurora-blob fx-aurora-a" />
+          <div className="fx-aurora-blob fx-aurora-b" />
+          <div className="fx-aurora-blob fx-aurora-c" />
+        </div>
+      ) : null}
+      {effect === "circuit" ? <CircuitFX /> : null}
+      {effect === "embers" ? <EmbersFX /> : null}
     </div>
   );
 }

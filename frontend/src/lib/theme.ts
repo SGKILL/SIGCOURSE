@@ -67,6 +67,17 @@ export function presetColors(preset: ThemePreset): ColorChoice {
   };
 }
 
+/** Indica si un par acento/fondo corresponde a un tema disponible sin plan pago. */
+export function isFreeTheme(primary: string, bg: string): boolean {
+  const p = primary.trim().toLowerCase();
+  const b = (bg || DEFAULT_BG).trim().toLowerCase();
+  return THEMES.some((theme) =>
+    (theme.tier ?? "free") === "free" &&
+    theme.primary.toLowerCase() === p &&
+    (theme.bg ?? DEFAULT_BG).toLowerCase() === b
+  );
+}
+
 const STORAGE_KEY = "sigcourse.theme";
 
 export function parseHex(hex: string): RGB | null {

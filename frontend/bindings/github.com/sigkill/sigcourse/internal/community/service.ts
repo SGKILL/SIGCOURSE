@@ -10,7 +10,22 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as $models from "./models.js";
 
 /**
- * DeleteMessage borra un mensaje propio (RLS lo restringe al autor).
+ * CreateAnnouncement publica un anuncio (solo admin por RLS).
+ */
+export function CreateAnnouncement(title: string, body: string, kind: string, link: string): $CancellablePromise<$models.Announcement | null> {
+    return $Call.ByID(4186071072, title, body, kind, link);
+}
+
+/**
+ * DeleteAnnouncement borra un anuncio (solo admin por RLS).
+ */
+export function DeleteAnnouncement(id: string): $CancellablePromise<void> {
+    return $Call.ByID(1068650647, id);
+}
+
+/**
+ * DeleteMessage borra un mensaje propio o, si el usuario es staff, cualquiera
+ * (RLS lo restringe al autor o a mod/admin).
  */
 export function DeleteMessage(messageID: string): $CancellablePromise<void> {
     return $Call.ByID(2136576279, messageID);
@@ -24,10 +39,24 @@ export function Leaderboard(): $CancellablePromise<$models.LeaderRow[] | null> {
 }
 
 /**
+ * ListAnnouncements devuelve los anuncios publicados por el equipo.
+ */
+export function ListAnnouncements(): $CancellablePromise<$models.Announcement[] | null> {
+    return $Call.ByID(270523185);
+}
+
+/**
  * ListChannels devuelve los canales del chat.
  */
 export function ListChannels(): $CancellablePromise<$models.Channel[] | null> {
     return $Call.ByID(2318828835);
+}
+
+/**
+ * ListMentions devuelve las menciones @usuario recibidas, con su canal.
+ */
+export function ListMentions(limit: number): $CancellablePromise<$models.Mention[] | null> {
+    return $Call.ByID(4020366472, limit);
 }
 
 /**
@@ -42,6 +71,20 @@ export function ListMessages(channelID: string, limit: number): $CancellableProm
  */
 export function ListMyReports(): $CancellablePromise<$models.Report[] | null> {
     return $Call.ByID(1036988900);
+}
+
+/**
+ * MarkMentionsRead marca menciones como leídas.
+ */
+export function MarkMentionsRead(ids: string[] | null): $CancellablePromise<number> {
+    return $Call.ByID(3066935121, ids);
+}
+
+/**
+ * MyRole devuelve el rol del usuario: user, mod o admin.
+ */
+export function MyRole(): $CancellablePromise<string> {
+    return $Call.ByID(2941853589);
 }
 
 /**

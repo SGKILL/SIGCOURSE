@@ -2,7 +2,7 @@
 
 > Borrador de trabajo. No es asesoría legal. Requiere revisión legal antes de su publicación y del inicio de la distribución.
 
-Última actualización: 2026-12-07 · versión 4
+Última actualización: 2026-12-08 · versión 5
 
 ## 1. Partes y aceptación
 Estos Términos y Condiciones ("Términos") regulan el uso de SIGCOURSE, una aplicación de escritorio Linux y servicios asociados operada por la comunidad SIGKILL ("nosotros", "el equipo"). Al registrarte, iniciar sesión o usar la aplicación aceptas estos Términos y la Política de Privacidad descripta en la sección 7. Si no estás de acuerdo, no uses el servicio. La aceptación queda registrada con la versión aceptada y la fecha.
@@ -31,7 +31,7 @@ SIGCOURSE ofrece un catálogo de cursos de ciberseguridad con video, laboratorio
 - Las calificaciones de labs se basan en evidencia del entorno y en la rúbrica almacenada en el servidor.
 
 ## 6. Contenido de terceros y propiedad intelectual
-- Parte del contenido proviene de terceros (por ejemplo, elhacker.info) y se usa con permiso documentado por el equipo.
+- Parte del contenido proviene de terceros y se usa con permiso documentado por el equipo.
 - El contenido y las marcas de terceros pertenecen a sus titulares. No podés redistribuirlos fuera de la plataforma sin su autorización.
 - El código de SIGCOURSE y sus marcas no pueden copiarse ni revenderse sin acuerdo con el equipo.
 

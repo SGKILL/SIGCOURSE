@@ -60,13 +60,38 @@ type Channel struct {
 }
 
 type Message struct {
+	ID               string `json:"id"`
+	ChannelID        string `json:"channel_id"`
+	UserID           string `json:"user_id"`
+	Body             string `json:"body"`
+	CreatedAt        string `json:"created_at"`
+	AuthorApodo      string `json:"author_apodo"`
+	AuthorBadge      string `json:"author_badge"`
+	AuthorNameEffect string `json:"author_name_effect"`
+}
+
+// Mention es una mención @usuario recibida en el chat.
+type Mention struct {
 	ID          string `json:"id"`
+	MessageID   string `json:"message_id"`
 	ChannelID   string `json:"channel_id"`
-	UserID      string `json:"user_id"`
+	ChannelSlug string `json:"channel_slug"`
+	ChannelName string `json:"channel_name"`
+	AuthorApodo string `json:"author_apodo"`
 	Body        string `json:"body"`
 	CreatedAt   string `json:"created_at"`
+	ReadAt      string `json:"read_at"`
+}
+
+// Announcement es una noticia, hackathon o evento publicado por el admin.
+type Announcement struct {
+	ID          string `json:"id"`
+	Title       string `json:"title"`
+	Body        string `json:"body"`
+	Kind        string `json:"kind"`
+	URL         string `json:"url"`
 	AuthorApodo string `json:"author_apodo"`
-	AuthorBadge string `json:"author_badge"`
+	CreatedAt   string `json:"created_at"`
 }
 
 type LeaderRow struct {
@@ -218,7 +243,7 @@ func (s *Service) ListMessages(ctx context.Context, channelID string, limit int)
 		limit = 50
 	}
 	q := url.Values{}
-	q.Set("select", "id,channel_id,user_id,body,created_at,author_apodo,author_badge")
+	q.Set("select", "id,channel_id,user_id,body,created_at,author_apodo,author_badge,author_name_effect")
 	q.Set("channel_id", "eq."+channelID)
 	q.Set("order", "created_at.desc")
 	q.Set("limit", fmt.Sprintf("%d", limit))
@@ -250,12 +275,101 @@ func (s *Service) SendMessage(ctx context.Context, channelID, body string) error
 	}, "return=minimal", nil)
 }
 
-// DeleteMessage borra un mensaje propio (RLS lo restringe al autor).
+// DeleteMessage borra un mensaje propio o, si el usuario es staff, cualquiera
+// (RLS lo restringe al autor o a mod/admin).
 func (s *Service) DeleteMessage(ctx context.Context, messageID string) error {
 	if strings.TrimSpace(messageID) == "" {
 		return errors.New("mensaje requerido")
 	}
 	return s.do(ctx, http.MethodDelete, "/rest/v1/chat_messages?id=eq."+url.QueryEscape(messageID), nil, "return=minimal", nil)
+}
+
+// MyRole devuelve el rol del usuario: user, mod o admin.
+func (s *Service) MyRole(ctx context.Context) (string, error) {
+	var role string
+	if err := s.do(ctx, http.MethodPost, "/rest/v1/rpc/my_role", map[string]any{}, "", &role); err != nil {
+		return "", err
+	}
+	return role, nil
+}
+
+// ListMentions devuelve las menciones @usuario recibidas, con su canal.
+func (s *Service) ListMentions(ctx context.Context, limit int) ([]Mention, error) {
+	if limit <= 0 || limit > 100 {
+		limit = 20
+	}
+	var out []Mention
+	if err := s.do(ctx, http.MethodPost, "/rest/v1/rpc/list_my_mentions",
+		map[string]int{"p_limit": limit}, "", &out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// MarkMentionsRead marca menciones como leídas.
+func (s *Service) MarkMentionsRead(ctx context.Context, ids []string) (int, error) {
+	if len(ids) == 0 {
+		return 0, nil
+	}
+	var updated int
+	if err := s.do(ctx, http.MethodPost, "/rest/v1/rpc/mark_mentions_read",
+		map[string]any{"p_ids": ids}, "", &updated); err != nil {
+		return 0, err
+	}
+	return updated, nil
+}
+
+// ListAnnouncements devuelve los anuncios publicados por el equipo.
+func (s *Service) ListAnnouncements(ctx context.Context) ([]Announcement, error) {
+	var out []Announcement
+	path := "/rest/v1/announcements?select=id,title,body,kind,url,author_apodo,created_at&order=created_at.desc&limit=50"
+	if err := s.do(ctx, http.MethodGet, path, nil, "", &out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+var announcementKinds = map[string]bool{"hackathon": true, "evento": true, "noticia": true, "comunidad": true}
+
+// CreateAnnouncement publica un anuncio (solo admin por RLS).
+func (s *Service) CreateAnnouncement(ctx context.Context, title, body, kind, link string) (*Announcement, error) {
+	title = strings.TrimSpace(title)
+	body = strings.TrimSpace(body)
+	kind = strings.ToLower(strings.TrimSpace(kind))
+	link = strings.TrimSpace(link)
+	if n := len([]rune(title)); n < 3 || n > 120 {
+		return nil, errors.New("el título debe tener entre 3 y 120 caracteres")
+	}
+	if n := len([]rune(body)); n < 3 || n > 4000 {
+		return nil, errors.New("el contenido debe tener entre 3 y 4000 caracteres")
+	}
+	if !announcementKinds[kind] {
+		return nil, errors.New("tipo de anuncio inválido")
+	}
+	if link != "" {
+		if len(link) > 300 || (!strings.HasPrefix(link, "https://") && !strings.HasPrefix(link, "http://")) {
+			return nil, errors.New("el enlace debe empezar con http(s):// y tener menos de 300 caracteres")
+		}
+	}
+	var rows []Announcement
+	if err := s.do(ctx, http.MethodPost,
+		"/rest/v1/announcements?select=id,title,body,kind,url,author_apodo,created_at",
+		map[string]string{"title": title, "body": body, "kind": kind, "url": link},
+		"return=representation", &rows); err != nil {
+		return nil, err
+	}
+	if len(rows) == 0 {
+		return nil, errors.New("no se pudo publicar el anuncio")
+	}
+	return &rows[0], nil
+}
+
+// DeleteAnnouncement borra un anuncio (solo admin por RLS).
+func (s *Service) DeleteAnnouncement(ctx context.Context, id string) error {
+	if strings.TrimSpace(id) == "" {
+		return errors.New("anuncio requerido")
+	}
+	return s.do(ctx, http.MethodDelete, "/rest/v1/announcements?id=eq."+url.QueryEscape(id), nil, "return=minimal", nil)
 }
 
 // Leaderboard devuelve el ranking por lecciones completadas.

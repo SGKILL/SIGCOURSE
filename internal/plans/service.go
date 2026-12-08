@@ -196,3 +196,21 @@ func (s *Service) RequestPlan(ctx context.Context, slug string) error {
 	}
 	return s.rpc(ctx, "request_plan", map[string]string{"p_slug": slug}, nil)
 }
+
+// MyNameEffect devuelve el efecto del nombre elegido (none o neon).
+func (s *Service) MyNameEffect(ctx context.Context) (string, error) {
+	var effect string
+	if err := s.rpc(ctx, "my_name_effect", map[string]any{}, &effect); err != nil {
+		return "", err
+	}
+	return effect, nil
+}
+
+// SetNameEffect activa o desactiva el nombre neon (requiere plan PRO).
+func (s *Service) SetNameEffect(ctx context.Context, effect string) error {
+	effect = strings.ToLower(strings.TrimSpace(effect))
+	if effect != "none" && effect != "neon" {
+		return errors.New("efecto inválido")
+	}
+	return s.rpc(ctx, "set_name_effect", map[string]string{"p_effect": effect}, nil)
+}

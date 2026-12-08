@@ -12,6 +12,7 @@ SERVICE_ONLY = {
     "lesson_sources": "URLs de origen de video (solo las usa el proxy vía RPC)",
     "exam_questions": "preguntas y respuesta correcta (solo la RPC start_exam)",
     "exam_answers": "respuestas calificadas (solo la RPC submit_exam)",
+    "chat_mentions": "menciones del chat (las escribe un trigger y se leen por RPC)",
 }
 
 

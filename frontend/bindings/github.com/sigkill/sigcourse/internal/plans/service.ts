@@ -17,6 +17,13 @@ export function ListPlans(): $CancellablePromise<$models.Plan[] | null> {
 }
 
 /**
+ * MyNameEffect devuelve el efecto del nombre elegido (none o neon).
+ */
+export function MyNameEffect(): $CancellablePromise<string> {
+    return $Call.ByID(2253766576);
+}
+
+/**
  * MyPlan devuelve el plan activo del usuario (o free).
  */
 export function MyPlan(): $CancellablePromise<$models.MyPlan | null> {
@@ -35,4 +42,11 @@ export function MySubscriptions(): $CancellablePromise<$models.Subscription[] | 
  */
 export function RequestPlan(slug: string): $CancellablePromise<void> {
     return $Call.ByID(3731889446, slug);
+}
+
+/**
+ * SetNameEffect activa o desactiva el nombre neon (requiere plan PRO).
+ */
+export function SetNameEffect(effect: string): $CancellablePromise<void> {
+    return $Call.ByID(542601678, effect);
 }

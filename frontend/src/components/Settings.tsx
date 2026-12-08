@@ -12,7 +12,7 @@ import { categoryLabel } from "../lib/labels";
 import { FX_EFFECTS, setFX as persistFX, storedFX } from "../lib/fx";
 import { BackgroundFX } from "./BackgroundFX";
 import type { FXEffect } from "../lib/fx";
-import { applyColors, DEFAULT_BG, DEFAULT_PRIMARY, deriveTheme, presetColors, storedColors, THEMES } from "../lib/theme";
+import { applyColors, DEFAULT_BG, DEFAULT_PRIMARY, deriveTheme, isFreeTheme, presetColors, storedColors, THEMES } from "../lib/theme";
 import type { ColorChoice } from "../lib/theme";
 import { Button, Panel } from "./ui";
 import { TermsView } from "./TermsView";
@@ -35,6 +35,7 @@ export function Settings({
   const { locale, setLocale, t } = useLocale();
   const [colors, setColors] = useState<ColorChoice>(() => storedColors());
   const [myPlan, setMyPlan] = useState("free");
+  const [planLoaded, setPlanLoaded] = useState(false);
   const [fxEffect, setFXEffect] = useState<FXEffect>(() => storedFX());
   const paid = myPlan !== "free";
   const [selected, setSelected] = useState<string[]>(() => [...(session.user.user_metadata.intereses ?? [])]);
@@ -65,10 +66,25 @@ export function Settings({
   useEffect(() => {
     let alive = true;
     void PlansAPI.MyPlan()
-      .then((plan) => { if (alive && plan) setMyPlan(plan.slug); })
+      .then((plan) => {
+        if (!alive || !plan) return;
+        setMyPlan(plan.slug);
+        setPlanLoaded(true);
+      })
       .catch(() => undefined);
     return () => { alive = false; };
   }, []);
+
+  // sin plan pago: efectos apagados y solo temas gratuitos
+  useEffect(() => {
+    if (!planLoaded || paid) return;
+    setFXEffect("off");
+    persistFX("off");
+    const colors = storedColors();
+    if (!isFreeTheme(colors.primary, colors.bg)) {
+      setColors(applyColors({ primary: DEFAULT_PRIMARY, bg: DEFAULT_BG }));
+    }
+  }, [planLoaded, paid]);
 
   useEffect(() => {
     let alive = true;
@@ -469,7 +485,7 @@ export function Settings({
         <p className="text-dim/60 text-[10px] mt-2">{t("la radio se reproduce desde el género elegido (hard techno por defecto) y requiere internet.", "the radio plays the chosen genre (hard techno by default) and requires internet.")}</p>
       </Panel>
 
-      <Panel title={t("EFECTOS", "EFFECTS")} className="neon">
+      <Panel title={t("EFECTOS (PRO)", "EFFECTS (PRO)")} className="neon">
         <p className="text-dim text-[11px] mb-2">{t("extras del plan pro:", "pro plan extras:")}</p>
         <div className="relative h-32 mb-3 border border-dim/40 bg-bg overflow-hidden">
           <BackgroundFX effect={fxEffect} />
@@ -558,7 +574,7 @@ export function Settings({
               <button
                 key={preset.id}
                 type="button"
-                disabled={!paid}
+                disabled={isPro && !paid}
                 onClick={() => { apply(presetColors(preset)); }}
                 className={`border px-2 py-2 text-[11px] text-left transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
                   active ? "border-primary text-primary" : "border-dim/50 text-dim hover:border-dim hover:text-text"
@@ -578,6 +594,7 @@ export function Settings({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-2 mt-4 pt-3 border-t border-dim/20">
           <label className="flex items-center gap-2 border border-dim/50 px-2 py-1.5 text-[10px] text-dim">
             <span className="uppercase tracking-wider">{t("acento", "accent")}</span>
+            <span className="text-[9px] text-amber">pro</span>
             <input
               type="color"
               disabled={!paid}
@@ -590,6 +607,7 @@ export function Settings({
           </label>
           <label className="flex items-center gap-2 border border-dim/50 px-2 py-1.5 text-[10px] text-dim">
             <span className="uppercase tracking-wider">{t("fondo", "background")}</span>
+            <span className="text-[9px] text-amber">pro</span>
             <input
               type="color"
               disabled={!paid}

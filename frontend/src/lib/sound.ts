@@ -129,3 +129,10 @@ export function playKey(): void {
   if (!soundEnabled()) return;
   beep(780 + Math.random() * 220, 0.05, storedKeyVolume(), "triangle");
 }
+
+/** Mención: chime de dos tonos para avisar que te nombraron en el chat. */
+export function playMention(): void {
+  if (!soundEnabled()) return;
+  beep(660, 0.09, 0.4, "triangle");
+  window.setTimeout(() => { beep(990, 0.14, 0.36, "triangle"); }, 110);
+}

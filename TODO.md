@@ -99,3 +99,10 @@ Regla: marcar `[x]` SOLO cuando (a) `make check` pasa completo y (b) se cumple e
 - [x] Términos y condiciones v2 (consentimiento, datos, planes, labs, certificados)
 - [x] Bienvenida configurable en el registro (acento + fuente antes de entrar)
 - [x] Vista agregada de métricas para reportes (solo agregados, sin PII)
+- [x] Menciones @usuario en el chat con sonido y notificación in-app (indica el canal)
+- [x] Sección Anuncios (hackathons, eventos, noticias) publicada por el admin
+- [x] Roles mod/admin: moderación del chat, borrado de mensajes ajenos y comandos `/help`, `/del`, `/anuncio`
+- [x] Nombre neon para PRO y etiqueta pro en acento, fondo y efectos (los temas gratuitos siguen disponibles)
+- [x] Más efectos de fondo: scanlines CRT, aurora, circuito y brasas
+- [x] Instrucciones de pago PRO: asunto, usuario, captura con referencia e ID de Binance en el correo
+- [x] Términos v5 sin la mención a un tercero específico

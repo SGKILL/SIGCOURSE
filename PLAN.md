@@ -241,3 +241,15 @@ cmd/ingest (CLI del equipo SIGKILL, NO se distribuye)
 - **Decisión:** un `.env` solo puede aportar `SUPABASE_URL` y `SUPABASE_ANON_KEY`; la configuración embebida del release tiene prioridad. El actualizador exige HTTPS para la API, rechaza redirecciones que no sean HTTPS y limita el tamaño del archivo de checksums.
 - **Motivo:** un archivo suelto en el directorio de trabajo no debe poder redirigir la base ni el canal de actualización.
 - **Estado:** aceptada.
+
+### D-036 — Menciones, anuncios, staff y nombre neon
+- **Contexto:** la comunidad necesitaba avisos de menciones, un lugar para anuncios del equipo, moderación y una diferenciación visual PRO.
+- **Decisión:**
+  - Las menciones se detectan en el servidor: un trigger de `chat_messages` parsea `@apodo` (mismo formato que valida el registro) y guarda `chat_mentions`. El cliente solo puede leerlas/marcarlas por las RPC `list_my_mentions` y `mark_mentions_read`; no hay políticas directas sobre la tabla.
+  - La app consulta las menciones cada 15 s. Las que ya existían al iniciar no suenan; las nuevas reproducen un chime y muestran un aviso con el canal. El campanario `[@]` del encabezado lista el historial y lleva al canal.
+  - `profiles.role` pasa a `user | mod | admin`. Un trigger impide que el cliente se autoasigne rol. Mod/admin pueden borrar mensajes ajenos por RLS y el chat muestra la acción; `/del <id|last>` hace lo mismo desde la terminal del chat.
+  - Los anuncios viven en `announcements` (lectura para autenticados, alta/baja solo admin). El admin los publica desde la sección Anuncios o con `/anuncio <tipo> | <titulo> | <cuerpo>`.
+  - `profiles.name_effect` guarda la preferencia `none | neon`, pero el trigger del chat solo la muestra si el autor tiene plan pago activo (o es admin). Los temas gratuitos siguen seleccionables sin plan; los presets PRO, el acento/fondo manual y los efectos de fondo quedan bloqueados sin plan.
+- **Motivo:** todo lo que otorga permisos o notifica a otro usuario se resuelve del lado del servidor; el cliente solo presenta.
+- **Límite:** el aviso de mención no es push en tiempo real (polling); si la app está cerrada no se entrega. La tabla `chat_mentions` es service-only por diseño.
+- **Estado:** aceptada.

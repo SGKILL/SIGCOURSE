@@ -31,6 +31,7 @@ export function Planes({ session }: { session: Session }) {
   const [subs, setSubs] = useState<Subscription[]>([]);
   const [colors, setColors] = useState<ColorChoice>(() => storedColors());
   const [font, setFont] = useState(() => storedFont());
+  const [nameEffect, setNameEffect] = useState("none");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -39,14 +40,16 @@ export function Planes({ session }: { session: Session }) {
   const load = useCallback(async () => {
     setError(null);
     try {
-      const [list, mine, requests] = await Promise.all([
+      const [list, mine, requests, effect] = await Promise.all([
         PlansAPI.ListPlans(),
         PlansAPI.MyPlan(),
         PlansAPI.MySubscriptions(),
+        PlansAPI.MyNameEffect(),
       ]);
       setPlans(Array.isArray(list) ? list : []);
       setMy(mine ? { slug: mine.slug, name: mine.name, status: mine.status } : null);
       setSubs(Array.isArray(requests) ? requests : []);
+      setNameEffect(effect);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
@@ -95,6 +98,19 @@ export function Planes({ session }: { session: Session }) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(null);
+    }
+  }
+
+  async function toggleNameEffect() {
+    const next = nameEffect === "neon" ? "none" : "neon";
+    setError(null);
+    setNotice(null);
+    try {
+      await PlansAPI.SetNameEffect(next);
+      setNameEffect(next);
+      setNotice(next === "neon" ? t("nombre neon activado.", "neon name enabled.") : t("nombre neon desactivado.", "neon name disabled."));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
     }
   }
 
@@ -160,6 +176,15 @@ export function Planes({ session }: { session: Session }) {
         <div className="space-y-2 text-xs">
           <p className="text-dim">{t("para pagar o consultar:", "to pay or ask:")}</p>
           <p className="text-primary term-glow select-all">sigcourse@atomicmail.io</p>
+          <div className="border border-dim/40 p-2 space-y-1 text-[11px] text-dim">
+            <p>
+              <span className="text-text uppercase tracking-wider">{t("asunto", "subject")}:</span>{" "}
+              <span className="text-primary select-all">SIGCOURSE PRO - {apodo}</span>
+            </p>
+            <p>{t("para elite o tutoría, cambia PRO por ELITE o TUTORIA.", "for elite or tutoring, replace PRO with ELITE or TUTORIA.")}</p>
+            <p>{t("incluye en el correo: tu usuario, la captura del pago y la referencia (hash o ID de la transacción).", "include in the email: your username, the payment screenshot and the reference (transaction hash or ID).")}</p>
+            <p>{t("si pagas con Binance, agrega también tu ID de Binance.", "if you pay with Binance, also add your Binance ID.")}</p>
+          </div>
           <p className="text-dim mt-3">{t("cripto (BNB Smart Chain - BEP20):", "crypto (BNB Smart Chain - BEP20):")}</p>
           <p className="text-primary term-glow select-all break-all">0x5069ad2951f4620996bcEE9bdb0023223967F9aC</p>
           <p className="text-dim/60 text-[10px]">{t("envía solo por BEP20 a esta dirección; otros formatos pueden perderse.", "send only via BEP20 to this address; other formats may be lost.")}</p>
@@ -222,6 +247,20 @@ export function Planes({ session }: { session: Session }) {
                 )}
               </label>
             ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 border-t border-dim/20 pt-3 text-[11px] text-dim">
+            <span className="uppercase tracking-wider">{t("nombre neon", "neon name")}</span>
+            <span className={`text-lg ${nameEffect === "neon" ? "name-neon" : "text-name"}`}>{apodo}</span>
+            <button
+              type="button"
+              disabled={!paid}
+              onClick={() => { void toggleNameEffect(); }}
+              className="border border-primary/50 px-2 py-1 text-primary disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              {nameEffect === "neon" ? t("desactivar", "disable") : t("activar", "enable")}
+            </button>
+            <span className="text-[9px] text-amber">pro</span>
           </div>
         </div>
         {!paid ? (

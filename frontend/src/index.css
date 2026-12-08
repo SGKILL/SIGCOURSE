@@ -136,8 +136,69 @@ input[type="range"].term-range::-webkit-slider-thumb {
   background: radial-gradient(ellipse at 50% 115%, rgb(var(--primary) / 0.2), transparent 62%);
 }
 
+.fx-crt {
+  background: repeating-linear-gradient(
+    to bottom,
+    rgb(var(--primary) / 0.07) 0px,
+    rgb(var(--primary) / 0.07) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+}
+
+@keyframes fx-scan {
+  from { top: -25%; }
+  to { top: 105%; }
+}
+
+.fx-crt-scan {
+  height: 25%;
+  background: linear-gradient(to bottom, transparent, rgb(var(--primary) / 0.1), transparent);
+  animation: fx-scan 8s linear infinite;
+}
+
+.fx-aurora-blob {
+  position: absolute;
+  width: 60%;
+  height: 60%;
+  border-radius: 9999px;
+  filter: blur(60px);
+  opacity: 0.35;
+  background: radial-gradient(circle, rgb(var(--primary) / 0.55), transparent 65%);
+  animation: fx-aurora-drift 18s ease-in-out infinite alternate;
+}
+
+.fx-aurora-a { top: -10%; left: -10%; }
+.fx-aurora-b { bottom: -15%; right: -5%; animation-delay: -6s; animation-duration: 22s; }
+.fx-aurora-c { top: 20%; left: 35%; width: 45%; height: 45%; animation-delay: -12s; animation-duration: 26s; }
+
+@keyframes fx-aurora-drift {
+  from { transform: translate3d(-6%, 4%, 0) scale(1); }
+  to { transform: translate3d(8%, -6%, 0) scale(1.25); }
+}
+
+.name-neon {
+  color: rgb(var(--primary));
+  text-shadow:
+    0 0 4px rgb(var(--primary) / 0.9),
+    0 0 10px rgb(var(--primary) / 0.6),
+    0 0 22px rgb(var(--primary) / 0.35);
+  animation: name-neon-flicker 4.5s ease-in-out infinite;
+}
+
+@keyframes name-neon-flicker {
+  0%, 46%, 54%, 68%, 76%, 100% { opacity: 1; }
+  50% { opacity: 0.82; }
+  72% { opacity: 0.92; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .fx-grid { animation: none; }
+  .fx-grid,
+  .fx-crt-scan,
+  .fx-aurora-blob,
+  .name-neon {
+    animation: none;
+  }
 }
 
 @keyframes term-blink {

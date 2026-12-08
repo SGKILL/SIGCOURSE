@@ -103,3 +103,36 @@ func TestRequiresSession(t *testing.T) {
 		t.Fatal("esperaba error sin sesión")
 	}
 }
+
+func TestNameEffect(t *testing.T) {
+	calls := 0
+	svc := newTestService(t, func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		var body map[string]string
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		switch r.URL.Path {
+		case "/rest/v1/rpc/my_name_effect":
+			_, _ = w.Write([]byte(`"neon"`))
+		case "/rest/v1/rpc/set_name_effect":
+			if body["p_effect"] != "neon" {
+				t.Errorf("p_effect = %q", body["p_effect"])
+			}
+			_, _ = w.Write([]byte(`{"name_effect":"neon"}`))
+		default:
+			t.Errorf("path = %s", r.URL.Path)
+		}
+	})
+	effect, err := svc.MyNameEffect(context.Background())
+	if err != nil || effect != "neon" {
+		t.Fatalf("effect = %q, err = %v", effect, err)
+	}
+	if err := svc.SetNameEffect(context.Background(), " NEON "); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.SetNameEffect(context.Background(), "glitch"); err == nil {
+		t.Fatal("efecto inválido debería fallar")
+	}
+	if calls != 2 {
+		t.Fatalf("calls = %d", calls)
+	}
+}
