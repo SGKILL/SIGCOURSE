@@ -62,6 +62,7 @@ const HELP = [
   "  register  crear cuenta nueva (email real para recuperar acceso)",
   "  terms     ver los terminos vigentes",
   "  recover   instrucciones de recuperacion",
+  "  reenviar  reenvia el email de confirmacion (reenviar <email>)",
   "  clear     limpiar la terminal",
   "  help      mostrar esta ayuda",
 ];
@@ -72,6 +73,7 @@ const HELP_EN = [
   "  register create a new account (real email to recover access)",
   "  terms    view current terms",
   "  recover  recovery instructions",
+  "  resend   resends the confirmation email (resend <email>)",
   "  clear    clear the terminal",
   "  help     show this help",
 ];
@@ -371,6 +373,19 @@ export function TerminalLogin({ onAuthenticated }: { onAuthenticated: (s: Sessio
         push(t("Guarda tu email real: es el unico canal de recuperacion.", "Keep your real email: it is the only recovery channel."), "dim");
         return;
       }
+      if (lower.startsWith("reenviar ") || lower.startsWith("resend ")) {
+        const email = cmd.slice(cmd.indexOf(" ") + 1).trim();
+        setBusy(true);
+        try {
+          await Auth.ResendConfirmation(email);
+          push(t("email de confirmacion reenviado. revisa tambien el spam.", "confirmation email resent. check spam too."), "ok");
+        } catch (e) {
+          push(e instanceof Error ? e.message : String(e), "err");
+        } finally {
+          setBusy(false);
+        }
+        return;
+      }
       push(t("Comando no reconocido. Escribe help.", "Unknown command. Type help."), "err");
       return;
     }
@@ -571,7 +586,11 @@ export function TerminalLogin({ onAuthenticated }: { onAuthenticated: (s: Sessio
         push(t("Cuenta creada.", "Account created."), "ok");
         await requireTerms(sess, "welcome", () => { beginWelcome(sess); });
       } catch (e) {
-        push(e instanceof Error ? e.message : String(e), "err");
+        const msg = e instanceof Error ? e.message : String(e);
+        push(msg, "err");
+        if (msg.toLowerCase().includes("confirma tu email")) {
+          push(t("si no llego, escribe: reenviar <email>", "if it did not arrive, type: resend <email>"), "dim");
+        }
         resetToCommand("corrige el dato y vuelve a intentar con register.");
       } finally {
         setBusy(false);

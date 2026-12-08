@@ -267,6 +267,9 @@ func (s *Service) Register(ctx context.Context, nombre, apellido, pais, apodo, e
 		loginErr := s.doJSON(ctx, http.MethodPost, "/auth/v1/token?grant_type=password", "",
 			signInRequest{Email: email, Password: password}, &login)
 		if loginErr != nil || login.AccessToken == "" {
+			if loginErr != nil && strings.Contains(strings.ToLower(loginErr.Error()), "not confirmed") {
+				return nil, errors.New("cuenta creada: confirma tu email antes de iniciar sesión (revisa también el spam)")
+			}
 			return nil, errors.New("no se pudo completar el registro: revisa los datos o inicia sesión si ya tienes cuenta")
 		}
 		sess = login
@@ -276,6 +279,16 @@ func (s *Service) Register(ctx context.Context, nombre, apellido, pais, apodo, e
 		return nil, err
 	}
 	return s.CurrentSession(), nil
+}
+
+// ResendConfirmation reenvía el email de confirmación de una cuenta.
+func (s *Service) ResendConfirmation(ctx context.Context, email string) error {
+	email = strings.ToLower(strings.TrimSpace(email))
+	if addr, err := mail.ParseAddress(email); err != nil || addr.Address != email {
+		return errors.New("email inválido")
+	}
+	return s.doJSON(ctx, http.MethodPost, "/auth/v1/resend", "",
+		map[string]string{"type": "signup", "email": email}, nil)
 }
 
 // normalizeLang deja solo ES o EN (vacío = sin preferencia).

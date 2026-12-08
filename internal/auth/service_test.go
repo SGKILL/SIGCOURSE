@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -113,5 +114,30 @@ func TestRetryDelay(t *testing.T) {
 	}
 	if got := retryDelay("999", 1); got != 30*time.Second {
 		t.Fatalf("Retry-After sin tope = %v", got)
+	}
+}
+
+func TestResendConfirmation(t *testing.T) {
+	var gotPath, gotEmail, gotType string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotPath = r.URL.Path
+		var body map[string]string
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		gotEmail, gotType = body["email"], body["type"]
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer srv.Close()
+
+	svc := NewService(Config{SupabaseURL: srv.URL, AnonKey: "anon"})
+	svc.client = srv.Client()
+	svc.sleep = func(context.Context, time.Duration) error { return nil }
+	if err := svc.ResendConfirmation(context.Background(), " Arcadyan@AtomicMail.io "); err != nil {
+		t.Fatal(err)
+	}
+	if gotPath != "/auth/v1/resend" || gotEmail != "arcadyan@atomicmail.io" || gotType != "signup" {
+		t.Fatalf("path=%q email=%q type=%q", gotPath, gotEmail, gotType)
+	}
+	if err := svc.ResendConfirmation(context.Background(), "no-es-email"); err == nil {
+		t.Fatal("email inválido debe fallar")
 	}
 }

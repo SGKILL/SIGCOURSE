@@ -60,6 +60,13 @@ export function Register(nombre: string, apellido: string, pais: string, apodo: 
     return $Call.ByID(4030947909, nombre, apellido, pais, apodo, email, lang, interests, password);
 }
 
+/**
+ * ResendConfirmation reenvía el email de confirmación de una cuenta.
+ */
+export function ResendConfirmation(email: string): $CancellablePromise<void> {
+    return $Call.ByID(4219908394, email);
+}
+
 export function ResolveApodo(apodo: string): $CancellablePromise<string> {
     return $Call.ByID(2045991359, apodo);
 }
