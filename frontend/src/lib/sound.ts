@@ -83,11 +83,11 @@ function beep(freq: number, duration: number, volume: number, type: OscillatorTy
 /** Click corto de terminal. */
 export function playClick(): void {
   if (!soundEnabled()) return;
-  beep(340, 0.04, 0.05, "square");
+  beep(340, 0.05, 0.22, "square");
 }
 
 /** Tecla: un tick más agudo y suave. */
 export function playKey(): void {
   if (!soundEnabled()) return;
-  beep(900 + Math.random() * 260, 0.02, 0.025, "triangle");
+  beep(900 + Math.random() * 260, 0.03, 0.09, "triangle");
 }
