@@ -3,6 +3,7 @@ const VOLUME_KEY = "sigcourse.sound.volume";
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
+let compressor: DynamicsCompressorNode | null = null;
 
 function read(key: string): boolean {
   try {
@@ -18,30 +19,6 @@ function write(key: string, value: boolean): void {
   } catch {
     // persistencia best-effort
   }
-}
-
-function audio(): AudioContext | null {
-  if (typeof window === "undefined") return null;
-  try {
-    ctx ??= new AudioContext();
-    if (!master) {
-      master = ctx.createGain();
-      master.gain.value = storedSoundVolume();
-      master.connect(ctx.destination);
-    }
-    if (ctx.state === "suspended") void ctx.resume();
-    return ctx;
-  } catch {
-    return null;
-  }
-}
-
-export function soundEnabled(): boolean {
-  return read(SOUND_KEY);
-}
-
-export function setSoundEnabled(value: boolean): void {
-  write(SOUND_KEY, value);
 }
 
 /** Volumen de los efectos de la UI (0 a 1). */
@@ -66,9 +43,36 @@ export function setSoundVolume(value: number): void {
   if (master) master.gain.value = v;
 }
 
-function beep(freq: number, duration: number, volume: number, type: OscillatorType = "square"): void {
-  const ac = audio();
-  if (!ac) return;
+function audio(): AudioContext | null {
+  if (typeof window === "undefined") return null;
+  try {
+    ctx ??= new AudioContext();
+    if (!master) {
+      master = ctx.createGain();
+      master.gain.value = storedSoundVolume();
+      compressor = ctx.createDynamicsCompressor();
+      compressor.threshold.value = -20;
+      compressor.knee.value = 18;
+      compressor.ratio.value = 6;
+      compressor.attack.value = 0.003;
+      compressor.release.value = 0.15;
+      master.connect(compressor).connect(ctx.destination);
+    }
+    return ctx;
+  } catch {
+    return null;
+  }
+}
+
+export function soundEnabled(): boolean {
+  return read(SOUND_KEY);
+}
+
+export function setSoundEnabled(value: boolean): void {
+  write(SOUND_KEY, value);
+}
+
+function emit(ac: AudioContext, freq: number, duration: number, volume: number, type: OscillatorType): void {
   const osc = ac.createOscillator();
   const gain = ac.createGain();
   osc.type = type;
@@ -80,14 +84,28 @@ function beep(freq: number, duration: number, volume: number, type: OscillatorTy
   osc.stop(ac.currentTime + duration);
 }
 
+function beep(freq: number, duration: number, volume: number, type: OscillatorType = "square"): void {
+  const ac = audio();
+  if (!ac) return;
+  // El primer sonido puede llegar con el AudioContext suspendido: se
+  // reanuda y se emite después, si no el tono dura menos que el resume.
+  if (ac.state === "running") {
+    emit(ac, freq, duration, volume, type);
+    return;
+  }
+  void ac.resume()
+    .then(() => { emit(ac, freq, duration, volume, type); })
+    .catch(() => undefined);
+}
+
 /** Click corto de terminal. */
 export function playClick(): void {
   if (!soundEnabled()) return;
-  beep(340, 0.05, 0.22, "square");
+  beep(320, 0.07, 0.5, "square");
 }
 
 /** Tecla: un tick más agudo y suave. */
 export function playKey(): void {
   if (!soundEnabled()) return;
-  beep(900 + Math.random() * 260, 0.03, 0.09, "triangle");
+  beep(780 + Math.random() * 220, 0.05, 0.32, "triangle");
 }
