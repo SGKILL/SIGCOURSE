@@ -1,4 +1,5 @@
 const SOUND_KEY = "sigcourse.sound";
+const VOLUME_KEY = "sigcourse.sound.volume";
 
 let ctx: AudioContext | null = null;
 
@@ -37,6 +38,27 @@ export function setSoundEnabled(value: boolean): void {
   write(SOUND_KEY, value);
 }
 
+/** Volumen de los efectos de la UI (0 a 1). */
+export function storedSoundVolume(): number {
+  try {
+    const raw = localStorage.getItem(VOLUME_KEY);
+    const n = Number(raw);
+    if (raw !== null && Number.isFinite(n) && n >= 0 && n <= 1) return n;
+  } catch {
+    // sin localStorage
+  }
+  return 1;
+}
+
+export function setSoundVolume(value: number): void {
+  const v = Math.min(1, Math.max(0, value));
+  try {
+    localStorage.setItem(VOLUME_KEY, String(v));
+  } catch {
+    // persistencia best-effort
+  }
+}
+
 function beep(freq: number, duration: number, volume: number, type: OscillatorType = "square"): void {
   const ac = audio();
   if (!ac) return;
@@ -44,7 +66,7 @@ function beep(freq: number, duration: number, volume: number, type: OscillatorTy
   const gain = ac.createGain();
   osc.type = type;
   osc.frequency.value = freq;
-  gain.gain.setValueAtTime(volume, ac.currentTime);
+  gain.gain.setValueAtTime(volume * storedSoundVolume(), ac.currentTime);
   gain.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + duration);
   osc.connect(gain).connect(ac.destination);
   osc.start();

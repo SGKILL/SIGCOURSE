@@ -7,7 +7,7 @@ import * as Auth from "../../bindings/github.com/sigkill/sigcourse/internal/auth
 import { CATEGORIES, MAX_INTERESTS } from "../lib/categories";
 import { useLocale } from "../lib/locale";
 import { RADIO_STATIONS, radioEnabled, setRadioGenre, setRadioVolume, storedGenre, storedVolume, toggleRadio } from "../lib/radio";
-import { setSoundEnabled, soundEnabled } from "../lib/sound";
+import { playClick, setSoundEnabled, setSoundVolume, soundEnabled, storedSoundVolume } from "../lib/sound";
 import { categoryLabel } from "../lib/labels";
 import { FX_EFFECTS, setFX as persistFX, storedFX } from "../lib/fx";
 import { BackgroundFX } from "./BackgroundFX";
@@ -46,6 +46,7 @@ export function Settings({
   const [termsMsg, setTermsMsg] = useState<string | null>(null);
   const [consentMsg, setConsentMsg] = useState<string | null>(null);
   const [sound, setSound] = useState(() => soundEnabled());
+  const [soundVolume, setSoundVolumeState] = useState(() => storedSoundVolume());
   const [radioOn, setRadioOn] = useState(() => radioEnabled());
   const [genre, setGenre] = useState(() => storedGenre());
   const [volume, setVolume] = useState(() => storedVolume());
@@ -377,6 +378,25 @@ export function Settings({
           >
             [ {sound ? "x" : " "}  ] {t("sonidos de la ui", "ui sounds")}
           </button>
+        </div>
+        <div className="flex items-center gap-2 mt-3 text-[11px] text-dim">
+          <span>{t("volumen efectos", "sfx volume")}</span>
+          <input
+            type="range"
+            min={0}
+            max={1}
+            step={0.05}
+            value={soundVolume}
+            aria-label="volumen de los sonidos de la ui"
+            onChange={(e) => {
+              const v = Number(e.target.value);
+              setSoundVolume(v);
+              setSoundVolumeState(v);
+              playClick();
+            }}
+            className="w-36 accent-primary"
+          />
+          <span className="text-text w-10 text-right">{Math.round(soundVolume * 100)}%</span>
         </div>
         <p className="text-dim/70 text-[10px] mt-2">{t("clicks y teclas sintetizados.", "synthesized clicks and keys.")}</p>
       </Panel>
