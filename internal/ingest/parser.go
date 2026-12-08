@@ -102,10 +102,18 @@ func slugify(s string) string {
 	return out
 }
 
+// prefijo numérico que traen las carpetas del origen: "11. ", "2) ", "3 - ".
+var titleNumberPrefix = regexp.MustCompile(`^\s*(?:\d{1,3}\s*[.):-]\s+)+`)
+
+// NormalizeCourseTitle quita la numeración del origen y colapsa espacios.
+func NormalizeCourseTitle(s string) string {
+	s = titleNumberPrefix.ReplaceAllString(s, "")
+	return strings.Join(strings.Fields(s), " ")
+}
+
 func cleanTitle(s string) string {
 	s = strings.ReplaceAll(s, "_", " ")
-	s = strings.ReplaceAll(s, "  ", " ")
-	return strings.TrimSpace(s)
+	return NormalizeCourseTitle(s)
 }
 
 var (

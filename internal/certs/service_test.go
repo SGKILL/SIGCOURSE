@@ -1,8 +1,10 @@
 package certs
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"image/png"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -83,7 +85,7 @@ func TestRenderHTMLEscaped(t *testing.T) {
 	if strings.Contains(out, "<script>alert(1)</script>") {
 		t.Fatal("el título no se escapó")
 	}
-	for _, want := range []string{"&lt;script&gt;", "SIG-ABC", "deadbeef", "font.woff", "qr.png", "06/12/2026"} {
+	for _, want := range []string{"&lt;script&gt;", "SIG-ABC", "deadbeef", "font.woff", "qr.png", "circuit.svg", "06/12/2026"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("falta %q", want)
 		}
@@ -120,5 +122,48 @@ func TestRenderPDF(t *testing.T) {
 	}
 	if len(data) < 1000 || !strings.HasPrefix(string(data), "%PDF") {
 		t.Fatalf("PDF inválido: %d bytes", len(data))
+	}
+}
+
+func TestCircuitSVG(t *testing.T) {
+	a := circuitSVG("SIG-ABC", 1123, 794)
+	b := circuitSVG("SIG-ABC", 1123, 794)
+	c := circuitSVG("SIG-XYZ", 1123, 794)
+	if !bytes.Equal(a, b) {
+		t.Fatal("el mismo serial debe dar el mismo fondo")
+	}
+	if bytes.Equal(a, c) {
+		t.Fatal("seriales distintos deberían dar trazas distintas")
+	}
+	if !bytes.HasPrefix(a, []byte("<svg")) || !bytes.HasSuffix(a, []byte("</svg>")) {
+		t.Fatalf("svg inválido: %q", a[:min(40, len(a))])
+	}
+}
+
+func TestQRPNGColors(t *testing.T) {
+	data, err := qrPNG("SIG-ABC|deadbeef")
+	if err != nil {
+		t.Fatal(err)
+	}
+	img, err := png.Decode(bytes.NewReader(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	bounds := img.Bounds()
+	r, g, b, a := img.At(bounds.Min.X, bounds.Min.Y).RGBA()
+	if r>>8 != 5 || g>>8 != 8 || b>>8 != 5 || a>>8 != 255 {
+		t.Fatalf("fondo = %d %d %d %d", r>>8, g>>8, b>>8, a>>8)
+	}
+	green := 0
+	for y := bounds.Min.Y; y < bounds.Max.Y; y++ {
+		for x := bounds.Min.X; x < bounds.Max.X; x++ {
+			pr, pg, pb, _ := img.At(x, y).RGBA()
+			if pr>>8 == 0 && pg>>8 == 255 && pb>>8 == 65 {
+				green++
+			}
+		}
+	}
+	if green == 0 {
+		t.Fatal("el QR no tiene módulos verdes")
 	}
 }

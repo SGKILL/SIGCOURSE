@@ -8,8 +8,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"hash/fnv"
 	"html/template"
+	"image/color"
 	"io"
+	"math"
+	"math/rand"
 	"net/http"
 	"net/url"
 	"os"
@@ -174,36 +178,41 @@ const certHTML = `<!doctype html>
 @font-face { font-family: "JetBrains Mono"; src: url("font.woff"); }
 @page { size: A4 landscape; margin: 0; background: #050805; }
 body { margin: 0; background: #050805; color: #00ff41; font-family: "JetBrains Mono", monospace; }
-.cert { box-sizing: border-box; width: 297mm; height: 210mm; padding: 16mm 20mm; border: 2px solid #1f7a33; display: flex; flex-direction: column; }
+.cert { position: relative; overflow: hidden; box-sizing: border-box; width: 297mm; height: 210mm; padding: 16mm 20mm; border: 2px solid #1f7a33; }
+.circuit { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0.55; }
+.content { position: relative; display: flex; flex-direction: column; height: 100%; }
 .brand { font-size: 10pt; letter-spacing: 2px; color: #1f7a33; margin: 0; }
-h1 { font-size: 26pt; margin: 10mm 0 2mm; letter-spacing: 3px; }
+h1 { font-size: 26pt; margin: 10mm 0 2mm; letter-spacing: 3px; text-shadow: 0 0 6px rgba(0,255,65,0.55); }
 .sub { font-size: 11pt; color: #c8ffc8; margin: 2mm 0; }
-.name { font-size: 20pt; margin: 4mm 0; }
+.name { font-size: 20pt; margin: 4mm 0; text-shadow: 0 0 8px rgba(0,255,65,0.65); }
 .course { font-size: 14pt; color: #c8ffc8; margin: 3mm 0 6mm; }
 .date { font-size: 10pt; color: #1f7a33; }
 .bottom { margin-top: auto; display: flex; align-items: flex-end; gap: 8mm; }
-.bottom img { width: 32mm; height: 32mm; }
+.bottom img { width: 36mm; height: 36mm; }
 .meta { font-size: 8pt; color: #1f7a33; line-height: 1.6; word-break: break-all; }
 .disclaimer { font-size: 7.5pt; color: #1f7a33; border-top: 1px solid #1f7a33; margin-top: 5mm; padding-top: 3mm; }
 </style>
 </head>
 <body>
 <div class="cert">
-  <p class="brand">SIGKILL // SIGCOURSE</p>
-  <h1>CERTIFICADO DE PARTICIPACION</h1>
-  <p class="sub">Se otorga a</p>
-  <p class="name">{{.Apodo}}</p>
-  <p class="sub">por completar el curso</p>
-  <p class="course">{{.Course}}</p>
-  <p class="date">emitido: {{.Date}}</p>
-  <div class="bottom">
-    <img src="qr.png" alt="QR">
-    <div class="meta">
-      serial: {{.Serial}}<br>
-      hash: {{.Hash}}
+  <img src="circuit.svg" class="circuit" alt="">
+  <div class="content">
+    <p class="brand">SIGKILL // SIGCOURSE</p>
+    <h1>CERTIFICADO DE PARTICIPACION</h1>
+    <p class="sub">Se otorga a</p>
+    <p class="name">{{.Apodo}}</p>
+    <p class="sub">por completar el curso</p>
+    <p class="course">{{.Course}}</p>
+    <p class="date">emitido: {{.Date}}</p>
+    <div class="bottom">
+      <img src="qr.png" alt="QR">
+      <div class="meta">
+        serial: {{.Serial}}<br>
+        hash: {{.Hash}}
+      </div>
     </div>
+    <p class="disclaimer">Certificado de participación comunitaria. Sin validez legal, académica ni institucional. Emitido por la comunidad SIGKILL.</p>
   </div>
-  <p class="disclaimer">Certificado de participación comunitaria. Sin validez legal, académica ni institucional. Emitido por la comunidad SIGKILL.</p>
 </div>
 </body>
 </html>
@@ -219,6 +228,45 @@ func renderHTML(data templateData) ([]byte, error) {
 		return nil, err
 	}
 	return buf.Bytes(), nil
+}
+
+// circuitSVG dibuja una placa de circuito determinística a partir del serial:
+// mismo certificado, mismo fondo; certificados distintos, trazas distintas.
+func circuitSVG(seed string, width, height int) []byte {
+	h := fnv.New64a()
+	_, _ = h.Write([]byte(seed))
+	// #nosec G115 -- el valor se enmascara para caber siempre en int64.
+	rndSeed := int64(h.Sum64() & math.MaxInt64)
+	rnd := rand.New(rand.NewSource(rndSeed)) // #nosec G404 -- trazas decorativas determinísticas, no es seguridad.
+	grid := 24
+	cols := width / grid
+	rows := height / grid
+	var b strings.Builder
+	fmt.Fprintf(&b, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" preserveAspectRatio="none">`, width, height)
+	b.WriteString(`<rect width="100%" height="100%" fill="#050805"/>`)
+	for i := 0; i < 36; i++ {
+		x := rnd.Intn(cols) * grid
+		y := rnd.Intn(rows) * grid
+		d := fmt.Sprintf("M%d %d", x, y)
+		for step := 0; step < 2+rnd.Intn(4); step++ {
+			if rnd.Intn(2) == 0 {
+				x += (rnd.Intn(2)*2 - 1) * grid * (1 + rnd.Intn(3))
+			} else {
+				y += (rnd.Intn(2)*2 - 1) * grid * (1 + rnd.Intn(3))
+			}
+			d += fmt.Sprintf(" L%d %d", x, y)
+		}
+		opacity := 0.1 + rnd.Float64()*0.18
+		fmt.Fprintf(&b, `<path d="%s" fill="none" stroke="#00ff41" stroke-opacity="%.2f" stroke-width="1"/>`, d, opacity)
+		fmt.Fprintf(&b, `<circle cx="%d" cy="%d" r="2" fill="#00ff41" fill-opacity="%.2f"/>`, x, y, opacity+0.25)
+	}
+	for i := 0; i < 70; i++ {
+		x := rnd.Intn(cols) * grid
+		y := rnd.Intn(rows) * grid
+		fmt.Fprintf(&b, `<circle cx="%d" cy="%d" r="1.2" fill="#00ff41" fill-opacity="%.2f"/>`, x, y, 0.08+rnd.Float64()*0.22)
+	}
+	b.WriteString(`</svg>`)
+	return []byte(b.String())
 }
 
 func findWeasyPrint() (string, error) {
@@ -302,6 +350,17 @@ func (s *Service) ExportCertificatePDF(ctx context.Context, serial, apodo string
 	return out, nil
 }
 
+// qrPNG genera el QR del certificado con módulos verdes sobre fondo negro.
+func qrPNG(content string) ([]byte, error) {
+	qr, err := qrcode.New(content, qrcode.Medium)
+	if err != nil {
+		return nil, err
+	}
+	qr.ForegroundColor = color.RGBA{R: 0, G: 255, B: 65, A: 255}
+	qr.BackgroundColor = color.RGBA{R: 5, G: 8, B: 5, A: 255}
+	return qr.PNG(256)
+}
+
 func renderPDF(ctx context.Context, weasy string, row CertificateRow, apodo, out string) error {
 	html, err := renderHTML(templateData{
 		Apodo:  strings.TrimSpace(apodo),
@@ -313,7 +372,7 @@ func renderPDF(ctx context.Context, weasy string, row CertificateRow, apodo, out
 	if err != nil {
 		return err
 	}
-	qr, err := qrcode.Encode(row.Serial+"|"+row.Hash, qrcode.Medium, 256)
+	qrPNGData, err := qrPNG(row.Serial + "|" + row.Hash)
 	if err != nil {
 		return err
 	}
@@ -325,7 +384,10 @@ func renderPDF(ctx context.Context, weasy string, row CertificateRow, apodo, out
 	if err := os.WriteFile(filepath.Join(dir, "font.woff"), fontData, 0o600); err != nil {
 		return err
 	}
-	if err := os.WriteFile(filepath.Join(dir, "qr.png"), qr, 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "qr.png"), qrPNGData, 0o600); err != nil {
+		return err
+	}
+	if err := os.WriteFile(filepath.Join(dir, "circuit.svg"), circuitSVG(row.Serial, 1123, 794), 0o600); err != nil {
 		return err
 	}
 	htmlPath := filepath.Join(dir, "cert.html")

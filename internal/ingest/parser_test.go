@@ -42,3 +42,21 @@ func TestInferCourseLang(t *testing.T) {
 		}
 	}
 }
+
+func TestNormalizeCourseTitle(t *testing.T) {
+	cases := map[string]string{
+		"11. Aprende a usar Linux desde 0": "Aprende a usar Linux desde 0",
+		"2) Curso de redes":                "Curso de redes",
+		"3 - Introduccion a Python":        "Introduccion a Python",
+		"1. 2. Doble prefijo":              "Doble prefijo",
+		"2022 CISSP Mentor Program":        "2022 CISSP Mentor Program",
+		"3.11 Linux kernel":                "3.11 Linux kernel",
+		"  Curso   con   espacios  ":       "Curso con espacios",
+		"11. ":                             "",
+	}
+	for in, want := range cases {
+		if got := NormalizeCourseTitle(in); got != want {
+			t.Errorf("NormalizeCourseTitle(%q) = %q, quiero %q", in, got, want)
+		}
+	}
+}

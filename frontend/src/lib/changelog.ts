@@ -19,6 +19,8 @@ export const CHANGELOG: ChangelogEntry[] = [
       "nuevos fondos: scanlines CRT, aurora, circuito y brasas",
       "instrucciones de pago PRO con asunto, usuario, captura con referencia e ID de Binance",
       "términos v5",
+      "certificados con fondo de circuitos y QR verde sobre negro",
+      "títulos de curso sin la numeración del origen",
       "el changelog se cierra con x, clic fuera o Esc",
     ],
     en: [
@@ -29,6 +31,8 @@ export const CHANGELOG: ChangelogEntry[] = [
       "new backgrounds: CRT scanlines, aurora, circuit and embers",
       "updated PRO payment instructions with subject, username, screenshot with reference and Binance ID",
       "terms v5",
+      "certificates with a circuit background and green-on-black QR",
+      "course titles without the source numbering",
       "the changelog closes with x, click outside or Esc",
     ],
   },

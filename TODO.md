@@ -106,3 +106,4 @@ Regla: marcar `[x]` SOLO cuando (a) `make check` pasa completo y (b) se cumple e
 - [x] Más efectos de fondo: scanlines CRT, aurora, circuito y brasas
 - [x] Instrucciones de pago PRO: asunto, usuario, captura con referencia e ID de Binance en el correo
 - [x] Términos v5 sin la mención a un tercero específico
+- [x] Certificados con fondo de circuitos, QR verde sobre negro y títulos de curso normalizados
