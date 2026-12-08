@@ -7,8 +7,8 @@ Aplicación de escritorio Linux (Wails v3 + Go + React/TS) para aprender ciberse
 ## Requisitos
 
 ### Ejecutar la app
-- Linux con GTK4 y WebKitGTK 6.0.
-- GStreamer (`gst-plugins-base`, `gst-plugins-good`, `gst-libav`) para reproducir video.
+- Linux con GTK3 y WebKit2GTK 4.1 (la pila que enlaza el binario por defecto de Wails v3; también existe soporte GTK4 con `-tags gtk4`).
+- GStreamer (`gst-plugins-base`, `gst-plugins-good`, `gst-libav`) para reproducir video y audio.
 - `firejail` para labs y exámenes (si falta, esas funciones quedan deshabilitadas con un mensaje claro).
 - `python3` + `weasyprint` para exportar certificados en PDF (opcional).
 
@@ -18,7 +18,7 @@ La app se distribuye como `.deb` o `.AppImage` en la sección de releases.
 - Go (la versión que exige Wails v3; ver `go.mod`).
 - Node.js + npm.
 - Wails v3 CLI (`wails3`).
-- Headers de desarrollo de GTK4 y WebKitGTK 6.0.
+- Headers de desarrollo de GTK3 y WebKit2GTK 4.1.
 - `make`.
 
 ## Desarrollo

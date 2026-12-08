@@ -6,9 +6,12 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/sigkill/sigcourse/internal/buildinfo"
 )
 
 func testToken() string {
@@ -42,7 +45,7 @@ func newFakeService(t *testing.T) (*Service, *fakeDB) {
 		case r.URL.Path == "/rest/v1/session_heartbeats":
 			db.heartbeat++
 			w.WriteHeader(http.StatusCreated)
-		case r.URL.Path == "/rest/v1/progress_events":
+		case r.URL.Path == "/rest/v1/analytics_events":
 			var body map[string]any
 			_ = json.NewDecoder(r.Body).Decode(&body)
 			db.events = append(db.events, body)
@@ -110,6 +113,12 @@ func TestEventGated(t *testing.T) {
 	}
 	if len(db.events) != 1 || db.events[0]["course_id"] != "c1" || db.events[0]["kind"] != "course_open" {
 		t.Fatalf("events = %+v", db.events)
+	}
+	if db.events[0]["os"] != runtime.GOOS || db.events[0]["arch"] != runtime.GOARCH {
+		t.Fatalf("evento sin os/arch: %+v", db.events[0])
+	}
+	if db.events[0]["app_version"] != buildinfo.Version {
+		t.Fatalf("app_version = %v, quiero %q", db.events[0]["app_version"], buildinfo.Version)
 	}
 	if err := svc.Event(context.Background(), "rm_rf", "c1", ""); err == nil {
 		t.Fatal("evento desconocido debería fallar")

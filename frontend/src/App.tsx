@@ -14,7 +14,9 @@ export function App() {
   useEffect(() => {
     function onClick() {
       playClick();
-      ensureRadio();
+      // La radio solo se reintenta después del login: en la pantalla de
+      // acceso no debe sonar nada.
+      if (session) ensureRadio();
     }
     function onKey(e: KeyboardEvent) {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -26,7 +28,7 @@ export function App() {
       document.removeEventListener("click", onClick);
       document.removeEventListener("keydown", onKey);
     };
-  }, []);
+  }, [session]);
 
   // sin menú contextual ni atajos de devtools dentro del webview
   useEffect(() => {

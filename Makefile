@@ -21,10 +21,10 @@ STATICCHECK := $(GOBIN)/staticcheck
 GOVULNCHECK := $(GOBIN)/govulncheck
 GOLANGCI_LINT := $(GOBIN)/golangci-lint
 
-.PHONY: help deps-frontend deps-go fmt fmt-check vet staticcheck lint-go lint-ts typecheck test-go test-frontend vuln-go audit-frontend check dev build totp sbom secrets-check secrets-check-repo rls-check clean
+.PHONY: help deps-frontend deps-go fmt fmt-check vet staticcheck lint-go lint-ts typecheck test-go test-frontend vuln-go audit-frontend check dev build release totp sbom secrets-check secrets-check-repo rls-check clean
 
 help:
-	@echo "Targets: deps-frontend deps-go fmt fmt-check vet staticcheck lint-go lint-ts typecheck test-go test-frontend vuln-go audit-frontend check dev build totp sbom secrets-check secrets-check-repo rls-check"
+	@echo "Targets: deps-frontend deps-go fmt fmt-check vet staticcheck lint-go lint-ts typecheck test-go test-frontend vuln-go audit-frontend check dev build release totp sbom secrets-check secrets-check-repo rls-check"
 
 deps-frontend:
 	$(NPM) ci
@@ -77,6 +77,19 @@ dev:
 build:
 	$(NPM) run build
 	$(GO) build -tags production -ldflags "$(LDFLAGS)" -o bin/sigcourse .
+
+# .deb + AppImage con la config compartida embebida (lee .env local).
+release:
+	@set -euo pipefail; \
+	set -a; [ -f .env ] && . ./.env; set +a; \
+	unset SUPABASE_SERVICE_ROLE_KEY; \
+	test -n "$$SUPABASE_URL" || (echo "falta SUPABASE_URL en .env"; exit 1); \
+	test -n "$$SUPABASE_ANON_KEY" || (echo "falta SUPABASE_ANON_KEY en .env"; exit 1); \
+	LDF="-X github.com/sigkill/sigcourse/internal/buildinfo.Version=$(VERSION)"; \
+	LDF="$$LDF -X github.com/sigkill/sigcourse/internal/buildinfo.SupabaseURL=$$SUPABASE_URL"; \
+	LDF="$$LDF -X github.com/sigkill/sigcourse/internal/buildinfo.SupabaseAnonKey=$$SUPABASE_ANON_KEY"; \
+	$(WAILS3) task linux:create:deb APP_LDFLAGS="$$LDF"; \
+	$(WAILS3) task linux:create:appimage APP_LDFLAGS="$$LDF"
 
 totp:
 	$(GO) run ./cmd/totp

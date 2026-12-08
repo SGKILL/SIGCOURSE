@@ -15,6 +15,7 @@ import (
 	"github.com/sigkill/sigcourse/internal/community"
 	"github.com/sigkill/sigcourse/internal/exam"
 	"github.com/sigkill/sigcourse/internal/lab"
+	"github.com/sigkill/sigcourse/internal/mediaenv"
 	"github.com/sigkill/sigcourse/internal/metrics"
 	"github.com/sigkill/sigcourse/internal/plans"
 	"github.com/sigkill/sigcourse/internal/player"
@@ -26,6 +27,13 @@ import (
 
 //go:embed all:frontend/dist
 var assets embed.FS
+
+// dotEnvKeys limita lo que un .env puede aportar: un archivo suelto en el
+// directorio actual no debe poder cambiar la base ni el canal de actualización.
+var dotEnvKeys = map[string]bool{
+	"SUPABASE_URL":      true,
+	"SUPABASE_ANON_KEY": true,
+}
 
 func loadDotEnv(path string) {
 	f, err := os.Open(path) // #nosec G304 -- fixed local config file name, not user input
@@ -46,7 +54,7 @@ func loadDotEnv(path string) {
 		k = strings.TrimSpace(k)
 		v = strings.TrimSpace(v)
 		v = strings.Trim(v, `"'`)
-		if k == "" {
+		if k == "" || !dotEnvKeys[k] {
 			continue
 		}
 		if _, exists := os.LookupEnv(k); !exists {
@@ -57,17 +65,20 @@ func loadDotEnv(path string) {
 
 // applyBuildDefaults completa la configuración con lo embebido en el release.
 func applyBuildDefaults() {
-	if os.Getenv("SUPABASE_URL") == "" {
+	if os.Getenv("SUPABASE_URL") == "" && buildinfo.SupabaseURL != "" {
 		_ = os.Setenv("SUPABASE_URL", buildinfo.SupabaseURL)
 	}
-	if os.Getenv("SUPABASE_ANON_KEY") == "" {
+	if os.Getenv("SUPABASE_ANON_KEY") == "" && buildinfo.SupabaseAnonKey != "" {
 		_ = os.Setenv("SUPABASE_ANON_KEY", buildinfo.SupabaseAnonKey)
 	}
 }
 
 func main() {
-	loadDotEnv(".env")
+	// La configuración embebida del release manda: un .env suelto no puede
+	// redirigir la app a otra base. En desarrollo no hay valores embebidos.
 	applyBuildDefaults()
+	loadDotEnv(".env")
+	mediaenv.Configure()
 
 	authCfg, err := auth.ConfigFromEnv()
 	if err != nil {

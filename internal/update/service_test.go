@@ -160,3 +160,21 @@ func TestHTTPSOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestCheckRejectsNonHTTPS(t *testing.T) {
+	svc := &Service{client: &http.Client{}, apiURL: "http://example.com/latest.json", current: "0.1.0"}
+	if _, err := svc.Check(context.Background()); err == nil {
+		t.Fatal("quiero error con API http")
+	}
+}
+
+func TestParseChecksumsBinaryPrefix(t *testing.T) {
+	data := []byte("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  *SIGCOURSE.AppImage\n")
+	got, err := parseChecksums(data, "SIGCOURSE.AppImage")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" {
+		t.Fatalf("checksum = %q", got)
+	}
+}

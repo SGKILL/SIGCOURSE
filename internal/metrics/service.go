@@ -13,8 +13,11 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"runtime"
 	"strings"
 	"time"
+
+	"github.com/sigkill/sigcourse/internal/buildinfo"
 )
 
 type Config struct {
@@ -226,7 +229,14 @@ func (s *Service) Event(ctx context.Context, kind, courseID, lessonID string) er
 	if err != nil {
 		return err
 	}
-	payload := map[string]any{"user_id": uid, "kind": kind, "meta": map[string]any{}}
+	payload := map[string]any{
+		"user_id":     uid,
+		"kind":        kind,
+		"props":       map[string]any{},
+		"app_version": buildinfo.Version,
+		"os":          runtime.GOOS,
+		"arch":        runtime.GOARCH,
+	}
 	if strings.TrimSpace(courseID) != "" {
 		payload["course_id"] = courseID
 	}
@@ -237,7 +247,7 @@ func (s *Service) Event(ctx context.Context, kind, courseID, lessonID string) er
 	if err != nil {
 		return err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.cfg.SupabaseURL+"/rest/v1/progress_events", bytes.NewReader(b))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.cfg.SupabaseURL+"/rest/v1/analytics_events", bytes.NewReader(b))
 	if err != nil {
 		return err
 	}

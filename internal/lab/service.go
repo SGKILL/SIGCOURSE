@@ -243,7 +243,13 @@ func (s *Service) StartLab(ctx context.Context, labID string) (*LabSession, erro
 		return nil, err
 	}
 
-	runCtx, cancel := context.WithCancel(context.Background())
+	var runCtx context.Context
+	var cancel context.CancelFunc
+	if started.TimeLimitMin > 0 {
+		runCtx, cancel = context.WithTimeout(context.Background(), time.Duration(started.TimeLimitMin)*time.Minute)
+	} else {
+		runCtx, cancel = context.WithCancel(context.Background())
+	}
 	cmd := exec.CommandContext(runCtx, firejail, "--quiet", "--profile="+profilePath, "--", "/bin/bash", "--noprofile", "--rcfile", rcPath, "-i") // #nosec G204 -- firejail de LookPath, argumentos controlados.
 	cmd.Dir = workdir
 	cmd.Env = []string{

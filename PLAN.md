@@ -219,3 +219,25 @@ cmd/ingest (CLI del equipo SIGKILL, NO se distribuye)
 - **Límite:** la verificación es de integridad (HTTPS + SHA-256), todavía sin firma criptográfica de los artefactos.
 - **Motivo:** pedido del usuario: actualizar sin volver a descargar todo y ver los cambios una sola vez.
 - **Estado:** aceptada.
+
+### D-032 — Analítica agregada con k-anonimato y CLI interno
+- **Decisión:** `analytics_events` guarda eventos por usuario con RLS de insert/select propio y retención de 12 meses. Las vistas `analytics_daily`, `analytics_course`, `analytics_feature`, `analytics_exam`, `analytics_lab` y `analytics_plan` son `security_invoker = false`, solo las lee `service_role`, agrupan con `having count(distinct user_id) >= 20`, no proyectan identidad y redondean contadores a múltiplos de 10. `cmd/analytics` consulta únicamente esas vistas fijas por REST y exporta CSV/JSON más un `summary.json`, con supresión por k y rechazo de claves de PII.
+- **Motivo:** reportes de producto útiles sin exponer filas individuales ni datos personales; el principio de minimización exige agregados gruesos.
+- **Límite:** las vistas sobre datos operativos (progreso, exámenes, labs, suscripciones) publican solo celdas con 20 usuarios o más; planes o labs chicos quedan suprimidos por completo. La service role key vive solo en el entorno del CLI.
+- **Estado:** aceptada.
+
+### D-033 — Entorno de GStreamer en el AppImage
+- **Contexto:** el AppImage empaqueta las librerías de GStreamer pero no sus plugins. WebKit no encontraba `appsink`, `appsrc` ni `autoaudiosink`, y el proceso web quedaba congelado al inicializar audio (se reprodujo el cuelgue al iniciar sesión).
+- **Decisión:** al arrancar, `internal/mediaenv` define `GST_PLUGIN_SYSTEM_PATH_1_0` con los directorios de plugins del sistema que existan, `GST_PLUGIN_SCANNER` si está disponible y un `GST_REGISTRY_1_0` propio en el cache del usuario. Respeta cualquier valor que el usuario ya haya definido.
+- **Límite:** el AppImage depende de los plugins de GStreamer del sistema (igual que el `.deb`); queda documentado en el README.
+- **Estado:** aceptada.
+
+### D-034 — Pila gráfica del binario
+- **Decisión:** el build por defecto de Wails v3 alpha.74 enlaza GTK3 + WebKit2GTK 4.1, así que el `.deb` declara esas dependencias más GStreamer. GTK4 sigue disponible con `-tags gtk4`, pero no se adopta todavía para no cambiar la interfaz ya verificada.
+- **Motivo:** las dependencias del paquete deben coincidir con lo que el binario realmente enlaza.
+- **Estado:** aceptada.
+
+### D-035 — Endurecimiento del `.env` y del actualizador
+- **Decisión:** un `.env` solo puede aportar `SUPABASE_URL` y `SUPABASE_ANON_KEY`; la configuración embebida del release tiene prioridad. El actualizador exige HTTPS para la API, rechaza redirecciones que no sean HTTPS y limita el tamaño del archivo de checksums.
+- **Motivo:** un archivo suelto en el directorio de trabajo no debe poder redirigir la base ni el canal de actualización.
+- **Estado:** aceptada.

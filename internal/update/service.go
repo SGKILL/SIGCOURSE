@@ -55,10 +55,25 @@ func NewService() *Service {
 		apiURL = defaultAPIURL
 	}
 	return &Service{
-		client:   &http.Client{Timeout: 30 * time.Second},
+		client:   newHTTPClient(),
 		apiURL:   apiURL,
 		current:  buildinfo.Version,
 		appImage: strings.TrimSpace(os.Getenv("APPIMAGE")),
+	}
+}
+
+func newHTTPClient() *http.Client {
+	return &http.Client{
+		Timeout: 30 * time.Second,
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			if req.URL.Scheme != "https" {
+				return errors.New("redirección no https rechazada")
+			}
+			if len(via) >= 5 {
+				return errors.New("demasiadas redirecciones")
+			}
+			return nil
+		},
 	}
 }
 
@@ -140,6 +155,9 @@ func pickAsset(assets []Asset, suffix string) *Asset {
 
 // Check consulta el último release y arma la vista para la UI.
 func (s *Service) Check(ctx context.Context) (*Release, error) {
+	if err := httpsOnly(s.apiURL); err != nil {
+		return nil, err
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.apiURL, nil)
 	if err != nil {
 		return nil, err
@@ -182,7 +200,8 @@ func parseChecksums(data []byte, name string) (string, error) {
 		if len(fields) != 2 {
 			continue
 		}
-		if fields[1] == name || filepath.Base(fields[1]) == name {
+		got := strings.TrimPrefix(fields[1], "*")
+		if got == name || filepath.Base(got) == name {
 			return strings.ToLower(fields[0]), nil
 		}
 	}
@@ -228,6 +247,15 @@ func (s *Service) download(ctx context.Context, rawURL, dst string) error {
 	return f.Close()
 }
 
+func readFileLimit(path string, limit int64) ([]byte, error) {
+	f, err := os.Open(path) // #nosec G304 -- ruta derivada del AppImage.
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = f.Close() }()
+	return io.ReadAll(io.LimitReader(f, limit))
+}
+
 func fileSHA256(path string) (string, error) {
 	f, err := os.Open(path) // #nosec G304 -- ruta temporal controlada por la app.
 	if err != nil {
@@ -263,7 +291,7 @@ func (s *Service) Apply(ctx context.Context) (*ApplyResult, error) {
 		return nil, err
 	}
 	defer func() { _ = os.Remove(sumPath) }()
-	sumData, err := os.ReadFile(sumPath) // #nosec G304 -- ruta derivada del AppImage.
+	sumData, err := readFileLimit(sumPath, 1<<20)
 	if err != nil {
 		return nil, err
 	}
