@@ -58,7 +58,7 @@ type Phase =
 
 const HELP = [
   "comandos disponibles:",
-  "  login     iniciar sesion (apodo + password + TOTP)",
+  "  login     iniciar sesion (apodo o email + password + TOTP)",
   "  register  crear cuenta nueva (email real para recuperar acceso)",
   "  terms     ver los terminos vigentes",
   "  recover   instrucciones de recuperacion",
@@ -69,7 +69,7 @@ const HELP = [
 
 const HELP_EN = [
   "available commands:",
-  "  login    sign in (nickname + password + TOTP)",
+  "  login    sign in (nickname or email + password + TOTP)",
   "  register create a new account (real email to recover access)",
   "  terms    view current terms",
   "  recover  recovery instructions",
@@ -95,7 +95,7 @@ const BOOT_LINES: Line[] = [
 ];
 
 const STEP_LABEL: Partial<Record<Phase["kind"], string>> = {
-  login_apodo: "login 1/3 · apodo",
+  login_apodo: "login 1/3 · apodo o email",
   login_password: "login 2/3 · password",
   login_totp: "login 3/3 · totp",
   register_nombre: "registro 1/10 · nombre",
@@ -113,7 +113,7 @@ const STEP_LABEL: Partial<Record<Phase["kind"], string>> = {
 };
 
 const STEP_LABEL_EN: Partial<Record<Phase["kind"], string>> = {
-  login_apodo: "login 1/3 · nickname",
+  login_apodo: "login 1/3 · nickname or email",
   login_password: "login 2/3 · password",
   login_totp: "login 3/3 · totp",
   register_nombre: "signup 1/10 · name",
@@ -355,7 +355,7 @@ export function TerminalLogin({ onAuthenticated }: { onAuthenticated: (s: Sessio
         return;
       }
       if (lower === "login") {
-        push(t("Apodo:", "Nickname:"), "dim");
+        push(t("Apodo o email:", "Nickname or email:"), "dim");
         setPhase({ kind: "login_apodo" });
         return;
       }

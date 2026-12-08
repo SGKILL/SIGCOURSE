@@ -411,16 +411,60 @@ func (s *Service) ResolveApodo(ctx context.Context, apodo string) (string, error
 	return email, nil
 }
 
+// loginEmail permite iniciar sesión con el email directamente, sin pasar por
+// resolve_apodo. Es necesario cuando la cuenta existe pero el perfil todavía
+// no (por ejemplo, tras confirmar un registro por email).
+func loginEmail(input string) (string, bool) {
+	v := strings.ToLower(strings.TrimSpace(input))
+	if strings.Contains(v, "@") {
+		return v, true
+	}
+	return "", false
+}
+
+// ensureProfileFromSession repara el perfil que el registro no pudo crear
+// cuando el email requería confirmación.
+func (s *Service) ensureProfileFromSession(ctx context.Context) error {
+	sess := s.CurrentSession()
+	if sess == nil {
+		return errors.New("sin sesión")
+	}
+	meta := sess.User.UserMetadata
+	apodo := strings.TrimSpace(meta.Apodo)
+	if apodo == "" {
+		return nil
+	}
+	q := url.Values{}
+	q.Set("select", "id")
+	q.Set("id", "eq."+sess.User.ID)
+	q.Set("limit", "1")
+	var rows []map[string]any
+	if err := s.doJSON(ctx, http.MethodGet, "/rest/v1/profiles?"+q.Encode(), sess.AccessToken, nil, &rows); err != nil {
+		return fmt.Errorf("consultar perfil: %w", err)
+	}
+	if len(rows) > 0 {
+		return nil
+	}
+	return s.ensureProfile(ctx, sess, meta.Nombre, meta.Apellido, meta.Pais, apodo, sess.User.Email)
+}
+
 func (s *Service) Login(ctx context.Context, apodo, password string) (*LoginResult, error) {
-	email, err := s.ResolveApodo(ctx, apodo)
-	if err != nil {
-		return nil, errors.New("credenciales inválidas")
+	email, isEmail := loginEmail(apodo)
+	if !isEmail {
+		resolved, err := s.ResolveApodo(ctx, apodo)
+		if err != nil {
+			return nil, errors.New("credenciales inválidas")
+		}
+		email = resolved
 	}
 	var sess Session
 	if err := s.doJSON(ctx, http.MethodPost, "/auth/v1/token?grant_type=password", "", signInRequest{Email: email, Password: password}, &sess); err != nil {
 		return nil, errors.New("credenciales inválidas")
 	}
 	s.setSession(&sess)
+	if err := s.ensureProfileFromSession(ctx); err != nil {
+		return nil, err
+	}
 	return s.evaluateMFA(ctx)
 }
 
