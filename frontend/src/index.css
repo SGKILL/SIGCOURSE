@@ -1,0 +1,165 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --font-mono: "JetBrains Mono", ui-monospace, "Fira Code", monospace;
+  --bg: 5 8 5;
+  --primary: 0 255 65;
+  --dim: 31 122 51;
+  --text: 200 255 200;
+  --panel: 10 18 10;
+  --name: 0 255 65;
+  color-scheme: dark;
+  background: rgb(var(--bg));
+  color: rgb(var(--text));
+  font-family: var(--font-mono);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+  background: rgb(var(--bg));
+}
+
+body {
+  overflow: hidden;
+}
+
+::selection {
+  background: rgb(var(--dim));
+  color: rgb(var(--bg));
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: rgb(var(--bg));
+}
+::-webkit-scrollbar-thumb {
+  background: rgb(var(--dim));
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgb(var(--primary));
+}
+
+select option {
+  background-color: rgb(var(--bg));
+  color: rgb(var(--text));
+}
+
+input {
+  caret-color: rgb(var(--primary));
+}
+
+input[type="range"].term-range {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+}
+input[type="range"].term-range::-webkit-slider-runnable-track {
+  height: 4px;
+  background: transparent;
+}
+input[type="range"].term-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 8px;
+  height: 14px;
+  margin-top: -5px;
+  background: rgb(var(--primary));
+  border: 1px solid rgb(var(--bg));
+  cursor: pointer;
+}
+
+@keyframes term-fade {
+  from { opacity: 0; transform: translateY(2px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.term-line { animation: term-fade 0.18s ease-out both; }
+
+@keyframes term-type-in {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+.term-typing { animation: term-type-in 0.26s steps(18, end) both; }
+
+@keyframes term-rise {
+  from { opacity: 0; transform: scale(0.985) translateY(3px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+.term-panel { animation: term-rise 0.18s ease-out both; }
+
+.term-glow {
+  text-shadow: 0 0 6px rgb(var(--primary) / 0.45);
+}
+
+.neon {
+  box-shadow:
+    0 0 14px rgb(var(--primary) / 0.35),
+    inset 0 0 0 1px rgb(var(--primary) / 0.45);
+}
+
+@keyframes fx-breathe {
+  0%, 100% { opacity: 0.25; transform: scale(1); }
+  50% { opacity: 0.6; transform: scale(1.15); }
+}
+
+.fx-pulse {
+  background: radial-gradient(circle at 50% 55%, rgb(var(--primary) / 0.35), transparent 55%);
+  animation: fx-breathe 7s ease-in-out infinite;
+}
+
+@keyframes fx-scroll {
+  from { background-position: 0 0; }
+  to { background-position: 0 48px; }
+}
+
+.fx-grid {
+  background-image:
+    linear-gradient(rgb(var(--primary) / 0.35) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(var(--primary) / 0.35) 1px, transparent 1px);
+  background-size: 48px 48px;
+  transform: perspective(420px) rotateX(52deg) scale(1.7);
+  transform-origin: bottom;
+  animation: fx-scroll 6s linear infinite;
+}
+
+.fx-glow {
+  background: radial-gradient(ellipse at 50% 115%, rgb(var(--primary) / 0.2), transparent 62%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-grid { animation: none; }
+}
+
+@keyframes term-blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+.term-cursor { animation: term-blink 1s steps(1) infinite; }
+
+@keyframes term-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+.term-pulse { animation: term-pulse 1.4s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .term-line,
+  .term-panel,
+  .term-typing,
+  .term-cursor,
+  .term-pulse,
+  .animate-pulse,
+  .animate-spin {
+    animation: none !important;
+  }
+}

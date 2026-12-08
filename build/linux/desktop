@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Name=SIGCOURSE
+Comment=SIGCOURSE - Linux-only cybersec learning app
+# The Exec line includes %u to pass the URL to the application
+Exec=/usr/local/bin/sigcourse %u
+Terminal=false
+Type=Application
+Icon=sigcourse
+Categories=Utility;
+StartupWMClass=sigcourse
+
+ 

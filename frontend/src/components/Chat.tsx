@@ -1,0 +1,238 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { Session } from "../../bindings/github.com/sigkill/sigcourse/internal/auth/models";
+import type { Channel, Message } from "../../bindings/github.com/sigkill/sigcourse/internal/community/models";
+import * as CommunityAPI from "../../bindings/github.com/sigkill/sigcourse/internal/community/service";
+import * as PlansAPI from "../../bindings/github.com/sigkill/sigcourse/internal/plans/service";
+import { avatarFor } from "../lib/avatar";
+import { useLocale } from "../lib/locale";
+import { categoryLabel } from "../lib/labels";
+import { Leaderboard } from "./Leaderboard";
+import { Empty } from "./ui";
+
+const PLAN_RANK: Record<string, number> = { free: 0, pro: 1, elite: 2, tutoria: 3 };
+
+function fmtTime(raw: string): string {
+  const d = new Date(raw);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" });
+}
+
+function Box({ title, children, className = "" }: { title: string; children: React.ReactNode; className?: string }) {
+  return (
+    <div className={`border border-dim/60 bg-panel/40 term-panel flex flex-col min-h-0 ${className}`}>
+      <div className="border-b border-dim/60 px-3 py-1.5 text-primary text-xs tracking-wide shrink-0">
+        ┌─[ {title} ]─┐
+      </div>
+      {children}
+    </div>
+  );
+}
+
+export function Chat({ session }: { session: Session }) {
+  const [channels, setChannels] = useState<Channel[]>([]);
+  const [active, setActive] = useState<string | null>(null);
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [input, setInput] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [myPlan, setMyPlan] = useState("free");
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  const { t, locale } = useLocale();
+  const endRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    void PlansAPI.MyPlan()
+      .then((p) => { if (p) setMyPlan(p.slug); })
+      .catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    void CommunityAPI.ListChannels()
+      .then((list) => {
+        if (!alive) return;
+        const chs = Array.isArray(list) ? list : [];
+        setChannels(chs);
+        setActive(chs[0]?.id ?? null);
+      })
+      .catch((e: unknown) => {
+        if (alive) setError(e instanceof Error ? e.message : String(e));
+      })
+      .finally(() => { if (alive) setLoading(false); });
+    return () => { alive = false; };
+  }, []);
+
+  const loadMessages = useCallback(async (channelID: string) => {
+    try {
+      const list = await CommunityAPI.ListMessages(channelID, 50);
+      setMessages(Array.isArray(list) ? list : []);
+    } catch {
+      // el polling no debe romper la UI
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!active) return;
+    void loadMessages(active);
+    const id = window.setInterval(() => { void loadMessages(active); }, 5000);
+    return () => { window.clearInterval(id); };
+  }, [active, loadMessages]);
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ block: "end" });
+  }, [messages]);
+
+  function channelName(c: Channel): string {
+    if (c.category) return categoryLabel(c.category, locale);
+    if (c.slug === "pro") return "pro";
+    return c.name;
+  }
+
+  function locked(c: Channel): boolean {
+    if (!c.min_plan) return false;
+    return (PLAN_RANK[myPlan] ?? 0) < (PLAN_RANK[c.min_plan] ?? 0);
+  }
+
+  async function remove(messageID: string) {
+    setConfirmDelete(null);
+    try {
+      await CommunityAPI.DeleteMessage(messageID);
+      if (active) await loadMessages(active);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  async function send(e: React.FormEvent) {
+    e.preventDefault();
+    const text = input.trim();
+    if (!text || !active) return;
+    setInput("");
+    setError(null);
+    try {
+      await CommunityAPI.SendMessage(active, text);
+      await loadMessages(active);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  const activeChannel = channels.find((c) => c.id === active);
+  const activeLocked = activeChannel ? locked(activeChannel) : false;
+
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 lg:h-[calc(100vh-180px)] lg:min-h-[480px]">
+      <div className="lg:col-span-1 flex flex-col gap-4 min-h-0">
+        <Box title={t("CANALES", "CHANNELS")} className="flex-1">
+          <div className="flex-1 min-h-0 overflow-y-auto p-3 space-y-0.5">
+            {loading ? <p className="text-dim text-xs animate-pulse">{t("cargando...", "loading...")}</p> : null}
+            {channels.map((c) => {
+              const isLocked = locked(c);
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => {
+                    if (isLocked) {
+                      setError(`${t("el canal", "channel")} # ${channelName(c)} ${t("requiere plan", "requires plan")} ${c.min_plan}.`);
+                      return;
+                    }
+                    setError(null);
+                    setActive(c.id);
+                  }}
+                  className={`block w-full text-left px-2 py-1 text-[11px] border-l ${
+                    active === c.id
+                      ? "border-primary text-primary bg-primary/5"
+                      : isLocked
+                        ? "border-dim/20 text-dim/50"
+                        : "border-dim/30 text-dim hover:text-text"
+                  }`}
+                >
+                  # {channelName(c)}{isLocked ? " [plan]" : ""}
+                </button>
+              );
+            })}
+          </div>
+          <p className="border-t border-dim/30 px-3 py-1.5 text-dim/50 text-[10px] shrink-0">
+            {t("los canales con [plan] requieren un plan.", "channels marked [plan] require a plan.")}
+          </p>
+        </Box>
+        <Leaderboard />
+      </div>
+
+      <div className="lg:col-span-3 min-h-0">
+        <Box title={`# ${activeChannel ? channelName(activeChannel) : "chat"}`} className="h-full">
+          {error ? <p className="px-3 pt-2 text-danger text-xs">error: {error}</p> : null}
+          <div className="flex-1 min-h-0 overflow-y-auto p-3 space-y-2">
+            {!loading && messages.length === 0 ? <Empty>{t("todavía no hay mensajes. inicia la conversación.", "no messages yet. start the conversation.")}</Empty> : null}
+            {messages.map((m) => {
+              const av = avatarFor(m.author_apodo);
+              const own = m.user_id === session.user.id;
+              return (
+                <div key={m.id} className="flex gap-2 items-start term-line">
+                  <span
+                    className="w-7 h-7 shrink-0 flex items-center justify-center border text-[10px]"
+                    style={{ color: av.color, borderColor: av.color }}
+                  >
+                    {av.initials}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[10px] text-dim">
+                      <span className={own ? "text-primary" : "text-text"}>{m.author_apodo || "anon"}</span>
+                      {m.author_badge ? (
+                        <span className={`ml-1 border px-1 text-[9px] ${m.author_badge === "admin" ? "text-amber border-amber/60" : "text-primary border-primary/60"}`}>
+                          {m.author_badge}
+                        </span>
+                      ) : null}
+                      <span className="ml-2 text-dim/60">{fmtTime(m.created_at)}</span>
+                    </p>
+                    <p className="text-xs text-text whitespace-pre-wrap break-words">{m.body}</p>
+                  </div>
+                  {own ? (
+                    <span className="shrink-0 text-[10px]">
+                      {confirmDelete === m.id ? (
+                        <>
+                          <span className="text-danger mr-1">{t("borrar?", "delete?")}</span>
+                          <button type="button" className="text-danger hover:underline" onClick={() => { void remove(m.id); }}>{t("si", "yes")}</button>
+                          <button type="button" className="text-dim hover:text-text ml-1" onClick={() => { setConfirmDelete(null); }}>{t("no", "no")}</button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          className="text-dim hover:text-danger"
+                          aria-label={t("borrar mensaje", "delete message")}
+                          onClick={() => { setConfirmDelete(m.id); }}
+                        >
+                          [x]
+                        </button>
+                      )}
+                    </span>
+                  ) : null}
+                </div>
+              );
+            })}
+            <div ref={endRef} />
+          </div>
+          <form onSubmit={(e) => { void send(e); }} className="border-t border-dim/60 p-2 flex gap-2 shrink-0">
+            <input
+              value={input}
+              onChange={(e) => { setInput(e.target.value); }}
+              placeholder={activeLocked ? t("canal bloqueado", "channel locked") : t("escribe en el canal...", "type in the channel...")}
+              disabled={!active || activeLocked}
+              className="flex-1 min-w-0 bg-transparent border border-dim/40 px-2 py-1.5 text-xs outline-none focus:border-primary placeholder:text-dim/50 disabled:opacity-40"
+              autoComplete="off"
+              maxLength={2000}
+            />
+            <button
+              type="submit"
+              disabled={!input.trim() || !active || activeLocked}
+              className="border border-primary/50 text-primary px-2 text-[11px] disabled:opacity-40"
+            >
+              {t("enviar", "send")}
+            </button>
+          </form>
+        </Box>
+      </div>
+    </div>
+  );
+}

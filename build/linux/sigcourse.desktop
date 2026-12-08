@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=sigcourse
+Exec=sigcourse
+Icon=sigcourse
+Categories=Development;
+Terminal=false
+Keywords=wails
+Version=1.0
+StartupNotify=false

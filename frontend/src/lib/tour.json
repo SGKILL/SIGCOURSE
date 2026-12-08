@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "steps": [
+    {
+      "id": "catalogo",
+      "anchor": "nav-catalog",
+      "texto": "Este es el catalogo: todos los cursos disponibles.",
+      "accion": "click",
+      "texto_en": "This is the catalog: every available course."
+    },
+    {
+      "id": "buscar",
+      "anchor": "catalogo-search",
+      "texto": "Busca algo, por ejemplo linux, para acotar la lista.",
+      "accion": "input",
+      "min": 2,
+      "texto_en": "Search for something, like linux, to narrow the list."
+    },
+    {
+      "id": "mis-cursos",
+      "anchor": "nav-enrolled",
+      "texto": "Aqui quedan los cursos en los que te inscribes.",
+      "accion": "click",
+      "texto_en": "Here are the courses you enroll in."
+    },
+    {
+      "id": "certificados",
+      "anchor": "nav-certificates",
+      "texto": "Cuando completes el 80% de un curso podes emitir su certificado desde aqui.",
+      "accion": "click",
+      "texto_en": "Once you complete 80% of a course you can issue its certificate here."
+    },
+    {
+      "id": "chat",
+      "anchor": "nav-chat",
+      "texto": "El chat de la comunidad: un canal general, uno por categoria y tu badge al lado del nombre.",
+      "accion": "click",
+      "texto_en": "The community chat: a general channel, one per category and your badge next to your name."
+    },
+    {
+      "id": "planes",
+      "anchor": "nav-planes",
+      "texto": "Y aqui estan los planes, las fuentes y colores personalizados y las tutorias.",
+      "accion": "click",
+      "texto_en": "And here are the plans, custom fonts and colors, and tutoring."
+    }
+  ]
+}

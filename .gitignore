@@ -1,0 +1,47 @@
+# env/secrets
+.env
+.env.*
+!.env.example
+
+# build artifacts
+bin/
+dist/
+build/bin/
+build/linux/appimage/build/
+build/linux/appimage/sigcourse
+build/linux/appimage/sigcourse.png
+.task/
+*.deb
+*.rpm
+*.AppImage
+*.exe
+
+# frontend
+frontend/node_modules/
+frontend/dist/*
+!frontend/dist/.gitkeep
+!frontend/dist/index.html
+
+# wails
+.wails/
+
+# go
+coverage.out
+coverage.html
+
+# python
+__pycache__/
+*.pyc
+
+# os/editor
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# local data
+*.log
+.cache/
+
+# supabase local
+supabase/.temp/

@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MsixPackagingToolTemplate
+    xmlns="http://schemas.microsoft.com/msix/packaging/msixpackagingtool/template/2022">
+    <Settings
+        AllowTelemetry="false"
+        ApplyACLsToPackageFiles="true"
+        GenerateCommandLineFile="true"
+        AllowPromptForPassword="false">
+    </Settings>
+    <Installer
+        Path="sigcourse"
+        Arguments=""
+        InstallLocation="C:\Program Files\SIGKILL\SIGCOURSE">
+    </Installer>
+    <PackageInformation
+        PackageName="SIGCOURSE"
+        PackageDisplayName="SIGCOURSE"
+        PublisherName="CN=SIGKILL"
+        PublisherDisplayName="SIGKILL"
+        Version="0.1.0.0"
+        PackageDescription="SIGCOURSE - Linux-only cybersec learning app">
+        <Capabilities>
+            <Capability Name="runFullTrust" />
+            
+        </Capabilities>
+        <Applications>
+            <Application
+                Id="com.sigkill.sigcourse"
+                Description="SIGCOURSE - Linux-only cybersec learning app"
+                DisplayName="SIGCOURSE"
+                ExecutableName="sigcourse"
+                EntryPoint="Windows.FullTrustApplication">
+                
+            </Application>
+        </Applications>
+        <Resources>
+            <Resource Language="en-us" />
+        </Resources>
+        <Dependencies>
+            <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.19041.0" />
+        </Dependencies>
+        <Properties>
+            <Framework>false</Framework>
+            <DisplayName>SIGCOURSE</DisplayName>
+            <PublisherDisplayName>SIGKILL</PublisherDisplayName>
+            <Description>SIGCOURSE - Linux-only cybersec learning app</Description>
+            <Logo>Assets\AppIcon.png</Logo>
+        </Properties>
+    </PackageInformation>
+    <SaveLocation PackagePath="sigcourse.msix" />
+    <PackageIntegrity>
+        <CertificatePath></CertificatePath>
+    </PackageIntegrity>
+</MsixPackagingToolTemplate>

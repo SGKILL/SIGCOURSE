@@ -1,0 +1,117 @@
+package auth
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+)
+
+func TestSanitizeInterests(t *testing.T) {
+	got := sanitizeInterests([]string{" Red Team ", "red team", "", "Web Security", "  ", "Cloud"})
+	want := []string{"Red Team", "Web Security", "Cloud"}
+	if len(got) != len(want) {
+		t.Fatalf("got %v want %v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("got %v want %v", got, want)
+		}
+	}
+}
+
+func TestSanitizeInterestsCaps(t *testing.T) {
+	in := make([]string, 20)
+	for i := range in {
+		in[i] = string(rune('a'+i)) + "x"
+	}
+	if got := sanitizeInterests(in); len(got) != 8 {
+		t.Fatalf("len = %d, quiero 8", len(got))
+	}
+}
+
+func TestSanitizeInterestsDropsLong(t *testing.T) {
+	long := make([]byte, 61)
+	for i := range long {
+		long[i] = 'a'
+	}
+	if got := sanitizeInterests([]string{string(long)}); len(got) != 0 {
+		t.Fatalf("got %v, quiero vacío", got)
+	}
+}
+
+func TestNormalizeLang(t *testing.T) {
+	cases := map[string]string{
+		"es": "ES", "ES": "ES", "español": "ES", "spanish": "ES",
+		"en": "EN", "English": "EN", "ingles": "EN",
+		"": "", "fr": "",
+	}
+	for in, want := range cases {
+		if got := normalizeLang(in); got != want {
+			t.Errorf("normalizeLang(%q) = %q, quiero %q", in, got, want)
+		}
+	}
+}
+
+func TestDoJSONRetries429(t *testing.T) {
+	attempts := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		attempts++
+		if attempts < 3 {
+			w.Header().Set("Retry-After", "0")
+			w.WriteHeader(http.StatusTooManyRequests)
+			_, _ = w.Write([]byte(`{"message":"rate limited"}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"ok":true}`))
+	}))
+	defer srv.Close()
+
+	svc := NewService(Config{SupabaseURL: srv.URL, AnonKey: "anon"})
+	svc.sleep = func(context.Context, time.Duration) error { return nil }
+	var out struct {
+		OK bool `json:"ok"`
+	}
+	if err := svc.doJSON(context.Background(), http.MethodGet, "/x", "", nil, &out); err != nil {
+		t.Fatal(err)
+	}
+	if attempts != 3 || !out.OK {
+		t.Fatalf("attempts = %d, ok = %v", attempts, out.OK)
+	}
+}
+
+func TestDoJSONRetryGivesUp(t *testing.T) {
+	attempts := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		attempts++
+		w.Header().Set("Retry-After", "0")
+		w.WriteHeader(http.StatusServiceUnavailable)
+		_, _ = w.Write([]byte(`{"message":"saturado"}`))
+	}))
+	defer srv.Close()
+
+	svc := NewService(Config{SupabaseURL: srv.URL, AnonKey: "anon"})
+	svc.sleep = func(context.Context, time.Duration) error { return nil }
+	if err := svc.doJSON(context.Background(), http.MethodGet, "/x", "", nil, nil); err == nil {
+		t.Fatal("quiero error tras agotar los intentos")
+	}
+	if attempts != 3 {
+		t.Fatalf("attempts = %d, quiero 3", attempts)
+	}
+}
+
+func TestRetryDelay(t *testing.T) {
+	if got := retryDelay("2", 1); got != 2*time.Second {
+		t.Fatalf("Retry-After = %v", got)
+	}
+	if got := retryDelay("", 1); got != 500*time.Millisecond {
+		t.Fatalf("primer backoff = %v", got)
+	}
+	if got := retryDelay("", 9); got != 8*time.Second {
+		t.Fatalf("backoff sin tope = %v", got)
+	}
+	if got := retryDelay("999", 1); got != 30*time.Second {
+		t.Fatalf("Retry-After sin tope = %v", got)
+	}
+}

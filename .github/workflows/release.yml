@@ -1,0 +1,76 @@
+name: release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.x'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install system dependencies (GTK4 + WebKitGTK 6.0)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev
+
+      - name: Install Wails CLI
+        run: go install github.com/wailsapp/wails/v3/cmd/wails3@v3.0.0-alpha.74
+
+      - name: Install frontend deps
+        run: npm --prefix frontend ci
+
+      - name: SBOM
+        run: make sbom
+
+      - name: Quality gate
+        run: make check
+
+      - name: Secrets check
+        run: make secrets-check
+
+      - name: Build packages
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SUPABASE_URL}" ] || [ -z "${SUPABASE_ANON_KEY}" ]; then
+            echo "faltan los secretos SUPABASE_URL / SUPABASE_ANON_KEY" >&2
+            exit 1
+          fi
+          VERSION="$(cat VERSION)"
+          export APP_LDFLAGS="-X github.com/sigkill/sigcourse/internal/buildinfo.Version=${VERSION} -X github.com/sigkill/sigcourse/internal/buildinfo.SupabaseURL=${SUPABASE_URL} -X github.com/sigkill/sigcourse/internal/buildinfo.SupabaseAnonKey=${SUPABASE_ANON_KEY}"
+          wails3 task linux:create:deb APP_LDFLAGS="${APP_LDFLAGS}"
+          wails3 task linux:create:appimage APP_LDFLAGS="${APP_LDFLAGS}"
+          mv bin/sigcourse.deb "bin/SIGCOURSE-${VERSION}-amd64.deb"
+          mv bin/sigcourse-x86_64.AppImage "bin/SIGCOURSE-${VERSION}-x86_64.AppImage"
+          sha256sum bin/SIGCOURSE-* > bin/SHA256SUMS
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          FILES="bin/SIGCOURSE-*.deb bin/SIGCOURSE-*.AppImage bin/SHA256SUMS dist/sbom.json"
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" ${FILES} --clobber
+          else
+            gh release create "${TAG}" ${FILES} --title "SIGCOURSE ${TAG}" --generate-notes
+          fi
